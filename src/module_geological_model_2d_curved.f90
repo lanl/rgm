@@ -257,14 +257,10 @@ module geological_model_2d_curved
         real :: illum_smooth = 30.0
         real, dimension(1:2) :: jitter_shift = [0.0, 0.0]
         real :: jitter_gain = 0.0
-        !> For noise_type = 'migration' (noise_level = noise/image RMS ratio): weights of
-        !> the worm, swing and background components; along-layer length of the worms;
-        !> dip range, number of dip families and direction ('dual' or 'single') of the swings
-        real, dimension(1:3) :: noise_mix = [0.35, 0.30, 0.15]
-        real :: noise_worm_length = 10.0
-        real, dimension(1:2) :: noise_swing_dip = [25.0, 75.0]
-        integer :: noise_swing_nfam = 2
-        character(len=12) :: noise_swing_direction = 'dual'
+        !> For noise_type = 'migration' (noise_level = noise/image RMS ratio), see doc/README.md:
+        !> random noise in zero-offset data, migrated with a constant velocity. Growth of the
+        !> noise with depth (power; 0 = the same level at all depths)
+        real :: noise_migration_gain = 2.0
         !> Set faults to be with (quasi) regular spacing and dips
         logical :: yn_regular_fault = .false.
         !> For regularly spaced faults, whether to group faults with distinct dips into a group in space
@@ -835,7 +831,8 @@ contains
     end function conv_depth_varying
 
     !
-    !> Migration-image noise band-limited by the PSF of center frequency freq
+    !> Migration noise with the wavelet of the PSF of center frequency freq; all
+    !> wave modes of a model share the geometry of the noise
     !
     function migration_noise(this, seed, freq) result(w)
 
@@ -845,9 +842,8 @@ contains
         real, allocatable, dimension(:, :) :: w
 
         call this%create_psf(this%n1, this%n2, freq)
-        w = migration_noise_2d(this%psf, this%rgt, this%yn_salt, this%salt, this%yn_karst, this%karst, &
-            this%noise_mix, this%noise_worm_length, this%noise_swing_dip, this%noise_swing_nfam, &
-            this%noise_swing_direction /= 'single', seed)
+        w = migration_noise_2d(this%psf, this%noise_migration_gain, &
+            migration_noise_geometry(safe_seed(int(this%seed, 8)*127 + 4)), seed)
 
     end function migration_noise
 
@@ -861,11 +857,10 @@ contains
             this%yn_fault = .false.
         end if
 
-        ! Dip-independent imaging and migration noise need the RGT and the fault labels,
-        ! and thrust faults and the layer Vp/Vs ratios of elastic models need the RGT;
+        ! Dip-independent imaging needs the RGT and the fault labels, and thrust
+        ! faults and the layer Vp/Vs ratios of elastic models need the RGT;
         ! compute them internally and release them afterwards if not requested
-        yn_aux = this%yn_dip_independent .or. (this%noise_level /= 0 .and. this%noise_type == 'migration') &
-            .or. this%nthrust > 0 .or. this%nflower > 0 .or. this%yn_elastic
+        yn_aux = this%yn_dip_independent .or. this%nthrust > 0 .or. this%nflower > 0 .or. this%yn_elastic
         yn_rgt_user = this%yn_rgt
         yn_fault_user = this%yn_fault
         if (yn_aux) then
@@ -1886,8 +1881,7 @@ contains
             end if
         end if
 
-        ! Generate images after the outputs, which dip-independent imaging and
-        ! migration noise use
+        ! Generate images after the outputs, which dip-independent imaging uses
         if (this%unconf == 0) then
             if (this%yn_elastic) then
                 call this%generate_image_elastic(vp, vs, rho)

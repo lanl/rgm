@@ -49,12 +49,6 @@ module geological_model_realism
     public :: isotropic_psf_3d
     public :: phase_rotate_2d
     public :: phase_rotate_3d
-    public :: noise_band_2d
-    public :: noise_band_3d
-    public :: noise_worm_2d
-    public :: noise_worm_3d
-    public :: noise_swing_2d
-    public :: noise_swing_3d
     public :: illumination_2d
     public :: illumination_3d
     public :: trace_jitter_2d
@@ -68,6 +62,7 @@ module geological_model_realism
     public :: layer_property_2d
     public :: layer_property_3d
     public :: converted_wave_stack
+    public :: migration_noise_geometry
     public :: migration_noise_2d
     public :: migration_noise_3d
     public :: depth_blend_2d
@@ -748,263 +743,339 @@ contains
     end subroutine unit_std_3d
 
     !
-    !> Band-limited background noise: white noise convolved with the PSF
-    !> (returned with zero mean and unit standard deviation)
+    !> Samples of the data noise of the migration noise, with unit power:
+    !> Gaussian noise plus sparse bursts that hold the share burst of the power.
+    !> Three of 1000 samples are bursts; their amplitudes follow a Student t
+    !> distribution of 3 degrees of freedom, clipped at 5.
     !
-    function noise_band_2d(psf, seed) result(w)
+    function migration_noise_samples(n, burst, seed) result(e)
 
-        real, dimension(:, :), intent(in) :: psf
-        integer, intent(in) :: seed
-        real, allocatable, dimension(:, :) :: w
+        integer, intent(in) :: n, seed
+        real, intent(in) :: burst
+        real, allocatable, dimension(:) :: e
 
-        w = conv(random(size(psf, 1), size(psf, 2), dist='normal', seed=seed), psf, 'same')
-        call unit_std_2d(w)
+        real, allocatable, dimension(:) :: u
+        real, allocatable, dimension(:, :) :: z
+        real :: share
+        integer :: nb
 
-    end function noise_band_2d
-
-    function noise_band_3d(psf, seed) result(w)
-
-        real, dimension(:, :, :), intent(in) :: psf
-        integer, intent(in) :: seed
-        real, allocatable, dimension(:, :, :) :: w
-
-        w = conv(random(size(psf, 1), size(psf, 2), size(psf, 3), dist='normal', seed=seed), psf, 'same')
-        call unit_std_3d(w)
-
-    end function noise_band_3d
-
-    !
-    !> Noise conformable to the layers ("worm" noise): white noise on a grid of
-    !> (RGT, lateral position) is smoothed mostly along the lateral axes
-    !> (correlation length along, in grid points), mapped back to depth through
-    !> the RGT, band-limited by the PSF, and switched on in patches. It appears as
-    !> short reflector-parallel segments. Voxels where valid is false (e.g.,
-    !> salt, karst, water) get no worm noise.
-    !
-    function noise_worm_2d(rgt, valid, psf, along, seed) result(w)
-
-        real, dimension(:, :), intent(in) :: rgt, psf
-        logical, dimension(:, :), intent(in) :: valid
-        real, intent(in) :: along
-        integer, intent(in) :: seed
-        real, allocatable, dimension(:, :) :: w
-
-        real, allocatable, dimension(:, :) :: base
-        real :: x, a, tmin, tmax
-        integer :: n1, n2, nt, i, j, m
-
-        n1 = size(rgt, 1)
-        n2 = size(rgt, 2)
-        nt = 2*n1
-        base = gauss_smooth_2d(random(nt, n2, dist='normal', seed=derive_seed(seed, 1)), [0.7, along])
-        tmin = minval(rgt)
-        tmax = maxval(rgt)
-
-        w = zeros(n1, n2)
-        !$omp parallel do private(i, j, x, m, a)
-        do j = 1, n2
-            do i = 1, n1
-                if (valid(i, j)) then
-                    x = (rgt(i, j) - tmin)/(tmax - tmin + float_tiny)*(nt - 1.0) + 1.0
-                    m = min(max(floor(x), 1), nt - 1)
-                    a = x - m
-                    w(i, j) = base(m, j)*(1.0 - a) + base(m + 1, j)*a
-                end if
-            end do
-        end do
-        !$omp end parallel do
-
-        w = conv(w, psf, 'same')
-        call unit_std_2d(w)
-        w = w/(1.0 + exp(-2.0*smooth_noise_2d(n1, n2, [25.0, 25.0], derive_seed(seed, 2))))
-        call unit_std_2d(w)
-
-    end function noise_worm_2d
-
-    function noise_worm_3d(rgt, valid, psf, along, seed) result(w)
-
-        real, dimension(:, :, :), intent(in) :: rgt, psf
-        logical, dimension(:, :, :), intent(in) :: valid
-        real, intent(in) :: along
-        integer, intent(in) :: seed
-        real, allocatable, dimension(:, :, :) :: w
-
-        real, allocatable, dimension(:, :, :) :: base
-        real :: x, a, tmin, tmax
-        integer :: n1, n2, n3, nt, i, j, k, m
-
-        n1 = size(rgt, 1)
-        n2 = size(rgt, 2)
-        n3 = size(rgt, 3)
-        nt = 2*n1
-        base = gauss_smooth_3d(random(nt, n2, n3, dist='normal', seed=derive_seed(seed, 1)), [0.7, along, along])
-        tmin = minval(rgt)
-        tmax = maxval(rgt)
-
-        w = zeros(n1, n2, n3)
-        !$omp parallel do private(i, j, k, x, m, a) collapse(2)
-        do k = 1, n3
-            do j = 1, n2
-                do i = 1, n1
-                    if (valid(i, j, k)) then
-                        x = (rgt(i, j, k) - tmin)/(tmax - tmin + float_tiny)*(nt - 1.0) + 1.0
-                        m = min(max(floor(x), 1), nt - 1)
-                        a = x - m
-                        w(i, j, k) = base(m, j, k)*(1.0 - a) + base(m + 1, j, k)*a
-                    end if
-                end do
-            end do
-        end do
-        !$omp end parallel do
-
-        w = conv(w, psf, 'same')
-        call unit_std_3d(w)
-        w = w/(1.0 + exp(-2.0*smooth_noise_3d(n1, n2, n3, [25.0, 25.0, 25.0], derive_seed(seed, 2))))
-        call unit_std_3d(w)
-
-    end function noise_worm_3d
-
-    !
-    !> Migration swing noise: white noise restricted to narrow fans (5 degree
-    !> half-width) of steep dips, band-limited by the PSF, growing with depth, and
-    !> switched on in patches. Each of the nfam dip families, with a dip drawn
-    !> from dip_range (degrees), contains both senses of dip, mirrored about the
-    !> vertical (in 3D, a random azimuth and its opposite), with random relative
-    !> strengths between 0.6 and 1, so the streaks cross the reflectors and each
-    !> other in both directions, like the two arms of migration smiles. When dual
-    !> is present and .false., all families dip in the same sense instead (in 3D,
-    !> they share one random azimuth), so the streaks dip in a single direction.
-    !
-    function noise_swing_2d(psf, dip_range, nfam, seed, dual) result(w)
-
-        real, dimension(:, :), intent(in) :: psf
-        real, dimension(1:2), intent(in) :: dip_range
-        integer, intent(in) :: nfam, seed
-        logical, intent(in), optional :: dual
-        real, allocatable, dimension(:, :) :: w
-
-        complex, allocatable, dimension(:, :) :: wf
-        real, allocatable, dimension(:) :: dips, cd, sd, amps
-        real :: k1, k2, kn, fan, width
-        integer :: n1, n2, i, j, l
-
-        n1 = size(psf, 1)
-        n2 = size(psf, 2)
-        width = 5.0*const_deg2rad
-        dips = random(nfam, range=dip_range, seed=derive_seed(seed, 1))*const_deg2rad
-        cd = cos(dips)
-        sd = sin(dips)
-        amps = random(2*nfam, range=[0.6, 1.0], seed=derive_seed(seed, 2))
-        if (present(dual)) then
-            if (.not. dual) then
-                ! Keep one sense of dip, common to all families
-                if (rand(range=[-1.0, 1.0], seed=derive_seed(seed, 6)) >= 0) then
-                    amps(2::2) = 0.0
-                else
-                    amps(1::2) = 0.0
-                end if
+        e = random(n, dist='normal', seed=derive_seed(seed, 1))
+        share = min(max(burst, 0.0), 1.0)
+        if (share > 0) then
+            u = random(n, seed=derive_seed(seed, 2))
+            nb = count(u < 0.003)
+            if (nb > 0) then
+                z = random(nb, 4, dist='normal', seed=derive_seed(seed, 3))
+                u = unpack(clip(z(:, 1)/sqrt(sum(z(:, 2:4)**2, dim=2)/3.0 + float_tiny), -5.0, 5.0), u < 0.003, 0.0)
+                e = sqrt(1.0 - share)*e + sqrt(share)*u/(std(u) + float_tiny)
             end if
         end if
 
-        wf = fft(random(n1, n2, dist='normal', seed=derive_seed(seed, 3)))
-        !$omp parallel do private(i, j, l, k1, k2, kn, fan)
-        do j = 1, n2
-            k2 = fft_freq(j, n2)
-            do i = 1, n1
-                k1 = fft_freq(i, n1)
-                kn = sqrt(k1**2 + k2**2)
-                fan = 0.0
-                if (kn > 0) then
-                    do l = 1, nfam
-                        fan = fan + amps(2*l - 1)*exp(-0.5*(acos(min(1.0, abs(k1*cd(l) - k2*sd(l))/kn))/width)**2) &
-                            + amps(2*l)*exp(-0.5*(acos(min(1.0, abs(k1*cd(l) + k2*sd(l))/kn))/width)**2)
-                    end do
-                end if
-                wf(i, j) = wf(i, j)*fan
+    end function migration_noise_samples
+
+    !
+    !> Time weights of the data noise of the migration noise, for a record of
+    !> nt samples and an image of n1 samples. The noise level at time sample t
+    !> is 0.15 + (t/n1)**gain, so gain = 0 gives the same level at all times.
+    !> The frequency of the noise drops from that of the wavelet at time zero to
+    !> freq times it at the end of the record: the noise is a blend of octave
+    !> bands, and column b + 1 holds the weights of the band of the wavelet
+    !> stretched 2**b times.
+    !
+    pure function migration_noise_weights(nt, n1, gain, freq) result(m)
+
+        integer, intent(in) :: nt, n1
+        real, intent(in) :: gain, freq
+        real, allocatable, dimension(:, :) :: m
+
+        real :: noct, oct
+        integer :: nb, i, b
+
+        noct = log(1.0/freq)/log(2.0)
+        nb = ceiling(noct - 1.0e-4)
+        allocate (m(1:nt, 1:nb + 1))
+        do b = 0, nb
+            do i = 1, nt
+                oct = noct*(i - 1.0)/max(nt - 1, 1)
+                m(i, b + 1) = (0.15 + ((i - 1.0)/n1)**gain)*max(1.0 - abs(oct - b), 0.0)
             end do
+        end do
+
+    end function migration_noise_weights
+
+    !
+    !> Amplitude spectra of the wavelet stretched 2**b times, b = 0, ..., nb - 1
+    !> (column b + 1), at the frequencies of an FFT of n samples
+    !
+    function migration_noise_spectra(wavelet, n, nb) result(a)
+
+        real, dimension(:), intent(in) :: wavelet
+        integer, intent(in) :: n, nb
+        real, allocatable, dimension(:, :) :: a
+
+        real, allocatable, dimension(:) :: amp
+        real :: x
+        integer :: n1, i, b, m
+
+        n1 = size(wavelet)
+        amp = abs(fft(wavelet))
+        a = zeros(n, nb)
+        do b = 0, nb - 1
+            do i = 1, n
+                x = abs(fft_freq(i, n))*2.0**b*n1
+                m = floor(x)
+                if (m < n1/2) then
+                    a(i, b + 1) = 2.0**b*(amp(m + 1)*(1.0 - (x - m)) + amp(m + 2)*(x - m))
+                end if
+            end do
+        end do
+
+    end function migration_noise_spectra
+
+    !
+    !> Scaling factors along depth that give migration noise the level
+    !> 0.15 + (z/n1)**gain at depth sample z, which is the level of its data
+    !> noise at time sample z; gain = 0 gives the same level at all depths. v is
+    !> the mean square of the noise at every depth. The migration alone gives
+    !> this level only roughly: its trend also depends on the record length, the
+    !> dips and the number of dimensions.
+    !
+    function migration_noise_scale(v, gain) result(c)
+
+        real, dimension(:), intent(in) :: v
+        real, intent(in) :: gain
+        real, allocatable, dimension(:) :: c
+
+        real, allocatable, dimension(:) :: p
+        integer :: n1, i
+
+        n1 = size(v)
+        p = [(0.15 + ((i - 1.0)/n1)**gain, i=1, n1)]
+        ! Smooth trend of the noise relative to the level
+        c = gauss_smooth_1d(v/p**2, max(0.05*n1, 8.0))
+        c = 1.0/sqrt(c + float_tiny)
+
+    end function migration_noise_scale
+
+    !
+    !> Constant-velocity zero-offset (Stolt) migration of one lateral-wavenumber
+    !> column d of a data spectrum, in place: m(kz) = cos(theta) d(kr), with
+    !> kr = sign(kz) sqrt(kz**2 + kl**2). kz and kr are in units of the frequency
+    !> sampling of d, kl is the lateral wavenumber in the same units, and theta
+    !> is the dip, cos(theta) = |kz/kr|. d(kr) is interpolated linearly. The dips
+    !> are tapered to zero over the 20 degrees below dip (degrees).
+    !
+    pure subroutine stolt_map(d, kl, dip)
+
+        complex, dimension(:), intent(inout) :: d
+        real, intent(in) :: kl, dip
+
+        complex, allocatable, dimension(:) :: c
+        real :: kz, kr, cs, t, a, pi, rad2deg
+        integer :: n, i, m
+
+        pi = real(const_pi)
+        rad2deg = real(const_rad2deg)
+        n = size(d)
+        c = d
+        do i = 1, n
+            kz = nint(fft_freq(i, n)*n)
+            kr = sqrt(kz**2 + kl**2)
+            if (kz == 0 .or. kr >= 0.5*n) then
+                d(i) = 0
+            else
+                cs = abs(kz)/kr
+                t = min(max((dip - acos(min(cs, 1.0))*rad2deg)/20.0, 0.0), 1.0)
+                kr = modulo(sign(kr, kz), real(n))
+                m = floor(kr)
+                a = kr - m
+                d(i) = (c(m + 1)*(1.0 - a) + c(modulo(m + 1, n) + 1)*a)*cs*(0.5 - 0.5*cos(pi*t))
+            end if
+        end do
+
+    end subroutine stolt_map
+
+    !
+    !> Geometry of the migration noise of a model, drawn at random with seed
+    !> within fixed ranges: (1) length of the data record relative to the image
+    !> depth, 1.5 to 3; (2) largest migrated dip, 55 to 80 degrees; (3) trace
+    !> spacing relative to the depth sampling, 1 to 1.6; (4) frequency of the
+    !> noise at the image bottom relative to that of the wavelet, 0.4 to 0.7;
+    !> (5) share of the power of the data noise in sparse bursts, 0.1 to 0.4
+    !
+    function migration_noise_geometry(seed) result(g)
+
+        integer, intent(in) :: seed
+        real, dimension(1:5) :: g
+
+        g(1) = rand(range=[1.5, 3.0], seed=derive_seed(seed, 1))
+        g(2) = rand(range=[55.0, 80.0], seed=derive_seed(seed, 2))
+        g(3) = rand(range=[1.0, 1.6], seed=derive_seed(seed, 3))
+        g(4) = rand(range=[0.4, 0.7], seed=derive_seed(seed, 4))
+        g(5) = rand(range=[0.1, 0.4], seed=derive_seed(seed, 5))
+
+    end function migration_noise_geometry
+
+    !
+    !> Migration noise (returned with zero mean and unit standard deviation):
+    !> random noise in zero-offset data, migrated with a constant velocity.
+    !> Migration spreads every noisy data sample along a semicircle centered at
+    !> the surface position of its trace (a hemisphere in 3D), so the noise
+    !> consists of curved arcs that cross each other and the reflectors. The
+    !> data noise (migration_noise_samples) has the level 0.15 + (t/n1)**gain
+    !> at time sample t, and a smooth trace-to-trace variation of log standard
+    !> deviation 0.5. The migrated noise is scaled to the same level along
+    !> depth (migration_noise_scale), so gain = 0 gives the same noise level at
+    !> all depths. geom is the geometry of the noise (migration_noise_geometry).
+    !> The data record has geom(1)*n1 samples: the arcs of the samples later
+    !> than the image bottom cross the image with their steep flanks. The
+    !> migration (stolt_map) keeps the dips up to geom(2), for traces that are
+    !> geom(3) depth samples apart. The noise has the spectrum of the wavelet
+    !> (the lateral sum of psf) at time zero, and its frequency drops to geom(4)
+    !> times that of the wavelet at the image bottom. geom(5) is the share of
+    !> the power of the data noise in sparse bursts. The lateral axes are
+    !> periodic.
+    !
+    function migration_noise_2d(psf, gain, geom, seed) result(w)
+
+        real, dimension(:, :), intent(in) :: psf
+        real, intent(in) :: gain
+        real, dimension(1:5), intent(in) :: geom
+        integer, intent(in) :: seed
+        real, allocatable, dimension(:, :) :: w
+
+        complex, allocatable, dimension(:, :) :: wf, ef
+        real, allocatable, dimension(:, :) :: e, eb, lev, amp
+        real, allocatable, dimension(:) :: g, c
+        real :: x
+        integer :: n1, n2, nt, n, i, j, b
+
+        n1 = size(psf, 1)
+        n2 = size(psf, 2)
+        nt = nint(geom(1)*n1)
+        ! The record is zero-padded for the interpolation of its spectrum
+        n = next_power_235(max(2*nt, 4*n1))
+        lev = migration_noise_weights(nt, n1, max(gain, 0.0), geom(4)**geom(1))
+        amp = migration_noise_spectra(sum(psf, dim=2), n, size(lev, 2))
+
+        ! Data noise, with a smooth trace-to-trace variation of its level
+        e = reshape(migration_noise_samples(nt*n2, geom(5), seed), [nt, n2])
+        g = exp(0.5*smooth_noise_1d(n2, 60.0, derive_seed(seed, 4)))
+        do j = 1, n2
+            e(:, j) = e(:, j)*g(j)
+        end do
+
+        ! Spectrum of the data: every octave band of the noise filtered with its wavelet
+        allocate (wf(1:n, 1:n2), source=cmplx(0.0, 0.0))
+        do b = 1, size(lev, 2)
+            eb = e
+            do i = 1, nt
+                eb(i, :) = eb(i, :)*lev(i, b)
+            end do
+            ef = fft(eb, [n, n2])
+            do i = 1, n
+                wf(i, :) = wf(i, :) + ef(i, :)*amp(i, b)
+            end do
+        end do
+
+        ! Migration
+        !$omp parallel do private(j)
+        do j = 1, n2
+            call stolt_map(wf(:, j), abs(fft_freq(j, n2))*n/geom(3), geom(2))
         end do
         !$omp end parallel do
 
-        w = conv(ifft(wf, real=.true.), psf, 'same')
+        ! Image part of the migrated record; the linear interpolation of the spectrum
+        ! leaves a taper along depth, which the division removes
+        w = ifft(wf, real=.true.)
+        w = w(1:n1, :)
+        do i = 2, n1
+            x = real(const_pi)*(i - 1.0)/n
+            w(i, :) = w(i, :)*(x/sin(x))**2
+        end do
+
+        ! Level along depth
+        c = migration_noise_scale(sum(w**2, dim=2)/n2, max(gain, 0.0))
         do i = 1, n1
-            w(i, :) = w(i, :)*(0.25 + 0.75*((i - 1.0)/max(n1 - 1, 1))**1.5)
+            w(i, :) = w(i, :)*c(i)
         end do
         call unit_std_2d(w)
-        w = w/(1.0 + exp(-2.0*smooth_noise_2d(n1, n2, [25.0, 25.0], derive_seed(seed, 4))))
-        call unit_std_2d(w)
 
-    end function noise_swing_2d
+    end function migration_noise_2d
 
-    function noise_swing_3d(psf, dip_range, nfam, seed, dual) result(w)
+    function migration_noise_3d(psf, gain, geom, seed) result(w)
 
         real, dimension(:, :, :), intent(in) :: psf
-        real, dimension(1:2), intent(in) :: dip_range
-        integer, intent(in) :: nfam, seed
-        logical, intent(in), optional :: dual
+        real, intent(in) :: gain
+        real, dimension(1:5), intent(in) :: geom
+        integer, intent(in) :: seed
         real, allocatable, dimension(:, :, :) :: w
 
-        complex, allocatable, dimension(:, :, :) :: wf
-        real, allocatable, dimension(:) :: dips, azim, n1v, n2v, n3v, amps
-        real :: k1, k2, k3, kn, fan, width
-        integer :: n1, n2, n3, i, j, k, l
+        complex, allocatable, dimension(:, :, :) :: wf, ef
+        real, allocatable, dimension(:, :, :) :: e, eb
+        real, allocatable, dimension(:, :) :: lev, amp, g
+        real, allocatable, dimension(:) :: c
+        real :: kl, x
+        integer :: n1, n2, n3, nt, n, i, j, k, b
 
         n1 = size(psf, 1)
         n2 = size(psf, 2)
         n3 = size(psf, 3)
-        width = 5.0*const_deg2rad
-        dips = random(nfam, range=dip_range, seed=derive_seed(seed, 1))*const_deg2rad
-        azim = random(nfam, range=[0.0, 360.0], seed=derive_seed(seed, 2))*const_deg2rad
-        if (present(dual)) then
-            if (.not. dual) then
-                ! One azimuth, common to all families
-                azim = azim(1)
-            end if
-        end if
-        ! Unit normals of the dip families; the mirrored sense of each family has
-        ! the opposite azimuth, i.e., the opposite sign of the lateral components
-        n1v = cos(dips)
-        n2v = sin(dips)*cos(azim)
-        n3v = sin(dips)*sin(azim)
-        amps = random(2*nfam, range=[0.6, 1.0], seed=derive_seed(seed, 5))
-        if (present(dual)) then
-            if (.not. dual) then
-                ! Keep one sense of dip
-                amps(2::2) = 0.0
-            end if
-        end if
+        nt = nint(geom(1)*n1)
+        ! The record is zero-padded for the interpolation of its spectrum
+        n = next_power_235(max(2*nt, 4*n1))
+        lev = migration_noise_weights(nt, n1, max(gain, 0.0), geom(4)**geom(1))
+        amp = migration_noise_spectra(sum(sum(psf, dim=3), dim=2), n, size(lev, 2))
 
-        wf = fft(random(n1, n2, n3, dist='normal', seed=derive_seed(seed, 3)))
-        !$omp parallel do private(i, j, k, l, k1, k2, k3, kn, fan) collapse(2)
+        ! Data noise, with a smooth trace-to-trace variation of its level
+        e = reshape(migration_noise_samples(nt*n2*n3, geom(5), seed), [nt, n2, n3])
+        g = exp(0.5*smooth_noise_2d(n2, n3, [60.0, 60.0], derive_seed(seed, 4)))
         do k = 1, n3
             do j = 1, n2
-                k3 = fft_freq(k, n3)
-                k2 = fft_freq(j, n2)
-                do i = 1, n1
-                    k1 = fft_freq(i, n1)
-                    kn = sqrt(k1**2 + k2**2 + k3**2)
-                    fan = 0.0
-                    if (kn > 0) then
-                        do l = 1, nfam
-                            fan = fan &
-                                + amps(2*l - 1)*exp(-0.5*(acos(min(1.0, abs(k1*n1v(l) - k2*n2v(l) - k3*n3v(l))/kn))/width)**2) &
-                                + amps(2*l)*exp(-0.5*(acos(min(1.0, abs(k1*n1v(l) + k2*n2v(l) + k3*n3v(l))/kn))/width)**2)
-                        end do
-                    end if
-                    wf(i, j, k) = wf(i, j, k)*fan
-                end do
+                e(:, j, k) = e(:, j, k)*g(j, k)
+            end do
+        end do
+
+        ! Spectrum of the data: every octave band of the noise filtered with its wavelet
+        allocate (wf(1:n, 1:n2, 1:n3), source=cmplx(0.0, 0.0))
+        do b = 1, size(lev, 2)
+            eb = e
+            do i = 1, nt
+                eb(i, :, :) = eb(i, :, :)*lev(i, b)
+            end do
+            ef = fft(eb, [n, n2, n3])
+            do i = 1, n
+                wf(i, :, :) = wf(i, :, :) + ef(i, :, :)*amp(i, b)
+            end do
+        end do
+
+        ! Migration
+        !$omp parallel do private(j, k, kl) collapse(2)
+        do k = 1, n3
+            do j = 1, n2
+                kl = sqrt(fft_freq(j, n2)**2 + fft_freq(k, n3)**2)
+                call stolt_map(wf(:, j, k), kl*n/geom(3), geom(2))
             end do
         end do
         !$omp end parallel do
 
-        w = conv(ifft(wf, real=.true.), psf, 'same')
+        ! Image part of the migrated record; the linear interpolation of the spectrum
+        ! leaves a taper along depth, which the division removes
+        w = ifft(wf, real=.true.)
+        w = w(1:n1, :, :)
+        do i = 2, n1
+            x = real(const_pi)*(i - 1.0)/n
+            w(i, :, :) = w(i, :, :)*(x/sin(x))**2
+        end do
+
+        ! Level along depth
+        c = migration_noise_scale(sum(sum(w**2, dim=3), dim=2)/(real(n2)*n3), max(gain, 0.0))
         do i = 1, n1
-            w(i, :, :) = w(i, :, :)*(0.25 + 0.75*((i - 1.0)/max(n1 - 1, 1))**1.5)
+            w(i, :, :) = w(i, :, :)*c(i)
         end do
         call unit_std_3d(w)
-        w = w/(1.0 + exp(-2.0*smooth_noise_3d(n1, n2, n3, [25.0, 25.0, 25.0], derive_seed(seed, 4))))
-        call unit_std_3d(w)
 
-    end function noise_swing_3d
+    end function migration_noise_3d
 
     !
     !> Smooth multiplicative illumination gain with unit mean; level is the
@@ -1463,83 +1534,6 @@ contains
         r = r/max(nk, 1)
 
     end function converted_wave_stack
-
-    !
-    !> Migration-image noise with zero mean and unit standard deviation: worm,
-    !> swing and band-limited background components weighted by mix and
-    !> band-limited by psf; the worm noise follows the layers through the RGT and
-    !> is absent from salt, karst and voxels with zero RGT (e.g., water)
-    !
-    function migration_noise_2d(psf, rgt, yn_salt, salt, yn_karst, karst, mix, worm_length, &
-            swing_dip, swing_nfam, yn_swing_dual, seed) result(w)
-
-        real, dimension(:, :), intent(in) :: psf
-        real, allocatable, dimension(:, :), intent(in) :: rgt, salt, karst
-        logical, intent(in) :: yn_salt, yn_karst, yn_swing_dual
-        real, dimension(1:3), intent(in) :: mix
-        real, intent(in) :: worm_length
-        real, dimension(1:2), intent(in) :: swing_dip
-        integer, intent(in) :: swing_nfam, seed
-        real, allocatable, dimension(:, :) :: w
-
-        real, allocatable, dimension(:, :) :: dummy
-        real, dimension(1:3) :: wt
-        integer :: n1, n2
-
-        n1 = size(psf, 1)
-        n2 = size(psf, 2)
-        wt = mix/(norm2(mix) + float_tiny)
-        w = zeros(n1, n2)
-        if (wt(1) > 0 .and. allocated(rgt)) then
-            w = w + wt(1)*noise_worm_2d(rgt, (rgt > 0) .and. &
-                (.not. nonlayer_mask_2d(n1, n2, .false., .false., dummy, yn_salt, salt, yn_karst, karst)), &
-                psf, worm_length, derive_seed(seed, 1))
-        end if
-        if (wt(2) > 0) then
-            w = w + wt(2)*noise_swing_2d(psf, swing_dip, swing_nfam, derive_seed(seed, 2), yn_swing_dual)
-        end if
-        if (wt(3) > 0) then
-            w = w + wt(3)*noise_band_2d(psf, derive_seed(seed, 3))
-        end if
-        w = (w - mean(w))/(std(w) + float_tiny)
-
-    end function migration_noise_2d
-
-    function migration_noise_3d(psf, rgt, yn_salt, salt, yn_karst, karst, mix, worm_length, &
-            swing_dip, swing_nfam, yn_swing_dual, seed) result(w)
-
-        real, dimension(:, :, :), intent(in) :: psf
-        real, allocatable, dimension(:, :, :), intent(in) :: rgt, salt, karst
-        logical, intent(in) :: yn_salt, yn_karst, yn_swing_dual
-        real, dimension(1:3), intent(in) :: mix
-        real, intent(in) :: worm_length
-        real, dimension(1:2), intent(in) :: swing_dip
-        integer, intent(in) :: swing_nfam, seed
-        real, allocatable, dimension(:, :, :) :: w
-
-        real, allocatable, dimension(:, :, :) :: dummy
-        real, dimension(1:3) :: wt
-        integer :: n1, n2, n3
-
-        n1 = size(psf, 1)
-        n2 = size(psf, 2)
-        n3 = size(psf, 3)
-        wt = mix/(norm2(mix) + float_tiny)
-        w = zeros(n1, n2, n3)
-        if (wt(1) > 0 .and. allocated(rgt)) then
-            w = w + wt(1)*noise_worm_3d(rgt, (rgt > 0) .and. &
-                (.not. nonlayer_mask_3d(n1, n2, n3, .false., .false., dummy, yn_salt, salt, yn_karst, karst)), &
-                psf, worm_length, derive_seed(seed, 1))
-        end if
-        if (wt(2) > 0) then
-            w = w + wt(2)*noise_swing_3d(psf, swing_dip, swing_nfam, derive_seed(seed, 2), yn_swing_dual)
-        end if
-        if (wt(3) > 0) then
-            w = w + wt(3)*noise_band_3d(psf, derive_seed(seed, 3))
-        end if
-        w = (w - mean(w))/(std(w) + float_tiny)
-
-    end function migration_noise_3d
 
     !
     !> Blend images made with the PSFs psf_top and psf_bot linearly with depth,

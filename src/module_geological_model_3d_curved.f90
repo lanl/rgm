@@ -151,11 +151,7 @@ module geological_model_3d_curved
         real :: illum_smooth = 30.0
         real, dimension(1:2) :: jitter_shift = [0.0, 0.0]
         real :: jitter_gain = 0.0
-        real, dimension(1:3) :: noise_mix = [0.35, 0.30, 0.15]
-        real :: noise_worm_length = 10.0
-        real, dimension(1:2) :: noise_swing_dip = [25.0, 75.0]
-        integer :: noise_swing_nfam = 2
-        character(len=12) :: noise_swing_direction = 'dual'
+        real :: noise_migration_gain = 2.0
         logical :: yn_regular_fault = .false.
         logical :: yn_group_faults = .false.
         real, allocatable, dimension(:) :: wave_filt_freqs, wave_filt_amps
@@ -838,7 +834,8 @@ contains
     end function conv_depth_varying
 
     !
-    !> Migration-image noise band-limited by the PSF of center frequency freq
+    !> Migration noise with the wavelet of the PSF of center frequency freq; all
+    !> wave modes of a model share the geometry of the noise
     !
     function migration_noise(this, seed, freq) result(w)
 
@@ -848,9 +845,8 @@ contains
         real, allocatable, dimension(:, :, :) :: w
 
         call this%create_psf(this%n1, this%n2, this%n3, freq)
-        w = migration_noise_3d(this%psf, this%rgt, this%yn_salt, this%salt, this%yn_karst, this%karst, &
-            this%noise_mix, this%noise_worm_length, this%noise_swing_dip, this%noise_swing_nfam, &
-            this%noise_swing_direction /= 'single', seed)
+        w = migration_noise_3d(this%psf, this%noise_migration_gain, &
+            migration_noise_geometry(safe_seed(int(this%seed, 8)*127 + 4)), seed)
 
     end function migration_noise
 
@@ -864,11 +860,10 @@ contains
             this%yn_fault = .false.
         end if
 
-        ! Dip-independent imaging and migration noise need the RGT and the fault labels,
-        ! and thrust faults and the layer Vp/Vs ratios of elastic models need the RGT;
+        ! Dip-independent imaging needs the RGT and the fault labels, and thrust
+        ! faults and the layer Vp/Vs ratios of elastic models need the RGT;
         ! compute them internally and release them afterwards if not requested
-        yn_aux = this%yn_dip_independent .or. (this%noise_level /= 0 .and. this%noise_type == 'migration') &
-            .or. this%nthrust > 0 .or. this%nflower > 0 .or. this%yn_elastic
+        yn_aux = this%yn_dip_independent .or. this%nthrust > 0 .or. this%nflower > 0 .or. this%yn_elastic
         yn_rgt_user = this%yn_rgt
         yn_fault_user = this%yn_fault
         if (yn_aux) then
@@ -2234,9 +2229,9 @@ contains
             end if
         end if
 
-        ! Generate images after the outputs, which dip-independent imaging and
-        ! migration noise use; the sub-models of a model with unconformities
-        ! generate no image, since the image comes from the merged model
+        ! Generate images after the outputs, which dip-independent imaging uses;
+        ! the sub-models of a model with unconformities generate no image, since
+        ! the image comes from the merged model
         if (this%unconf == 0) then
             if (this%yn_elastic) then
                 call this%generate_image_elastic(vp, vs, rho)

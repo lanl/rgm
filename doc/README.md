@@ -250,19 +250,17 @@ The image is the reflectivity convolved with a point spread function (PSF). By d
 | `psf_sigma` | 2D: real(2)<br>3D: real(3) | 2D: `[5.0, 2.5]`<br>3D: `[5.0, 2.5, 2.5]` | Widths of the Gaussian tapers of the PSF along x1 and the lateral axes. |
 | `custom_psf` | logical | `.false.` | Use the custom PSF in `psf`, of the model size. |
 | `yn_dip_independent` | logical | `.false.` | Dip-independent imaging: reflectors keep their amplitude up to dips of about 60 degrees. |
-| `noise_type` | character | `'normal'` | Noise: `normal`, `uniform`, or `exp` (smoothed random noise), `wavenumber` (random filtering of the image spectrum), or `migration` (noise like that of migrated images). |
+| `noise_type` | character | `'normal'` | Noise: `normal`, `uniform`, or `exp` (smoothed random noise), `wavenumber` (random filtering of the image spectrum), or `migration` (random noise after a fast Stolt migration; see below). |
 | `noise_level` | real | `0.05` | Noise level: the peak ratio to the image for `normal`, `uniform`, and `exp`; the RMS ratio for `migration`; for `wavenumber`, the threshold of the random spectral mask, where larger values remove more of the spectrum. With `yn_conv_noise`, the ratio is to the reflectivity. |
 | `noise_smooth` | 2D: real(2)<br>3D: real(3) | `[1.0, 1.0]`<br>3D: `[1.0, 1.0, 1.0]` | Smoothing lengths of the noise (for `wavenumber`, of the spectral mask), except `migration`. |
 | `yn_conv_noise` | logical | `.false.` | Add the noise before the PSF convolution, except `migration`. |
-| `noise_mix` | real(3) | `[0.35, 0.30, 0.15]` | Weights of the worm, swing, and background components of the `migration` noise. |
-| `noise_worm_length` | real | `10.0` | Along-layer length of the worm noise. |
-| `noise_swing_dip` | real(2) | `[25.0, 75.0]` | Range of the dips of the swing noise (degrees). |
-| `noise_swing_nfam` | integer | `2` | Number of dip families of the swing noise. |
-| `noise_swing_direction` | character | `'dual'` | `dual`: the swings dip both ways; `single`: one way. |
+| `noise_migration_gain` | real | `2.0` | Growth of the `migration` noise with depth: the noise level at depth `z` is proportional to `0.15 + (z/Z)^noise_migration_gain`, where `Z` is the depth of the image bottom. `0`: the same noise level at all depths; larger values keep the shallow part clean and make the deep part noisy. |
 | `illum_level` | real | `0.0` | Standard deviation of the logarithm of a smooth illumination gain. `0`: off. |
 | `illum_smooth` | real | `30.0` | Correlation length of the illumination gain. |
 | `jitter_shift` | real(2) | `[0.0, 0.0]` | Maximum smooth static shift and standard deviation of the random static shift of the traces. |
 | `jitter_gain` | real | `0.0` | Standard deviation of a random gain of each trace. |
+
+The `migration` noise is random noise after a fast Stolt migration. RGM fills a zero-offset data record with band-limited random noise. It migrates this record with a constant velocity in the frequency-wavenumber domain (Stolt migration), which needs only fast Fourier transforms and one interpolation of the spectrum. Migration spreads every noisy sample along an arc: a semicircle in 2D and a hemisphere in 3D. The noise therefore consists of curved arcs that cross the reflectors and each other, also inside salt bodies and water. `noise_migration_gain` sets how the noise grows with depth. Each model draws the other properties of the noise at random from its `seed`: the length of the data record, the largest dip, the trace spacing, the loss of frequency with depth, and the share of isolated arcs.
 
 For example, the following settings give images that resemble migrated field data:
 ```fortran
