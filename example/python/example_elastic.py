@@ -2,7 +2,8 @@
 # Elastic models of thrust faults in 2D and 3D: a pop-up, below an unconformity
 # in 3D, and a duplex. Each layer has its own random Vp/Vs. The panels (Vp, Vs,
 # Vp/Vs, and the PP, PS and SS images) are plotted with pymplot into the folder
-# elastic, and assembled into the figures elastic_2d.png and elastic_3d.png.
+# output_elastic, and assembled there into the figures elastic_2d.png and
+# elastic_3d.png.
 #
 
 import os
@@ -14,7 +15,7 @@ from matplotlib.colors import Normalize
 import rgm
 from pymplot import showmatrix, showslice
 
-os.makedirs('elastic', exist_ok=True)
+os.makedirs('output_elastic', exist_ok=True)
 plt.rcParams.update({'font.family': 'Arial', 'font.size': 16})
 
 # ==================================================================
@@ -36,17 +37,17 @@ models2 = [
 for i, (name, p) in enumerate(models2):
     p.generate()
     showmatrix(p.vp, colormap='jet', cmin=2000, cmax=4000, imageonly=True,
-               outfile='elastic/2d_%02d_vp.png' % i)
+               outfile='output_elastic/2d_%02d_vp.png' % i)
     showmatrix(p.vs, colormap='jet', cmin=1200, cmax=2400, imageonly=True,
-               outfile='elastic/2d_%02d_vs.png' % i)
+               outfile='output_elastic/2d_%02d_vs.png' % i)
     showmatrix(p.vp/p.vs, colormap='jet', cmin=1.5, cmax=1.8, imageonly=True,
-               outfile='elastic/2d_%02d_vpvs.png' % i)
+               outfile='output_elastic/2d_%02d_vpvs.png' % i)
     showmatrix(p.image_pp, colormap='binary', clip=2*p.image_pp.std(), imageonly=True,
-               outfile='elastic/2d_%02d_pp.png' % i)
+               outfile='output_elastic/2d_%02d_pp.png' % i)
     showmatrix(p.image_ps, colormap='binary', clip=2*p.image_ps.std(), imageonly=True,
-               outfile='elastic/2d_%02d_ps.png' % i)
+               outfile='output_elastic/2d_%02d_ps.png' % i)
     showmatrix(p.image_ss, colormap='binary', clip=2*p.image_ss.std(), imageonly=True,
-               outfile='elastic/2d_%02d_ss.png' % i)
+               outfile='output_elastic/2d_%02d_ss.png' % i)
     p.free()
 
 # ==================================================================
@@ -80,7 +81,7 @@ for i, (name, q) in enumerate(models3):
         try:
             showslice(data, colormap=colormap, cmin=cmin, cmax=cmax, render='3d',
                       slice1=3*q.vp.shape[0]//4, slice2=q.vp.shape[1] - 2, slice3=q.vp.shape[2] - 2,
-                      outfile='elastic/3d_%02d_%s.png' % (i, tag))
+                      outfile='output_elastic/3d_%02d_%s.png' % (i, tag))
         except SystemExit:
             pass
     q.free()
@@ -100,7 +101,7 @@ for dim, models, ranges in [
         ('3d', models3, [[2000, 3000, 4000], [1000, 2000, 3000], [1.5, 1.6, 1.7, 1.8], None, None, None])]:
 
     nrow, ncol = len(models), len(tags)
-    panels = [[plt.imread('elastic/%s_%02d_%s.png' % (dim, i, tag)) for tag in tags] for i in range(nrow)]
+    panels = [[plt.imread('output_elastic/%s_%02d_%s.png' % (dim, i, tag)) for tag in tags] for i in range(nrow)]
     if dim == '3d':
         r0, r1, c0, c1 = 10000, 0, 10000, 0
         for row in panels:
@@ -132,5 +133,5 @@ for dim, models, ranges in [
             cax = fig.add_axes([(x + 0.1*pw)/fw, 0.45/fh, 0.8*pw/fw, 0.15/fh])
             fig.colorbar(ScalarMappable(norm=Normalize(ranges[j][0], ranges[j][-1]), cmap='jet'), cax=cax,
                          orientation='horizontal', ticks=ranges[j])
-    fig.savefig('elastic_%s.png' % dim, dpi=150)
+    fig.savefig('output_elastic/elastic_%s.png' % dim, dpi=150)
     plt.close(fig)

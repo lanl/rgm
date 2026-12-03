@@ -23,6 +23,9 @@ opts2 = " -n1=#{m1} -n2=#{m2} -legend=y \
 # =============================================================================
 # Channel/canyon/drainage unconformities
 
+# The inputs and the figures are in the folder output_channel
+Dir.chdir('output_channel')
+
 slice = " -slice1=50 -slice2=100 -slice3=125 "
 
 for shape in ['meander_channel', 'meander_canyon', 'drainage_channel', 'drainage_canyon']
@@ -57,6 +60,9 @@ system "x_showslice -in=example_3d_vp_unconf_channel_salt_151x201x251.bin \
 
 # =============================================================================
 # Karst
+
+# The inputs and the figures are in the folder output_karst
+Dir.chdir('../output_karst')
 
 slice = " -slice1=100 -slice2=100 -slice3=125 "
 

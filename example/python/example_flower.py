@@ -2,7 +2,7 @@
 # Models with flower-like branched fault systems: two systems, two dense
 # systems, and three systems on folded layers. The panels (velocity, and the
 # image with the fault dip on top) are plotted with pymplot into the folder
-# flower, and assembled into the figure flower_2d.png.
+# output_flower, and assembled there into the figure flower_2d.png.
 #
 
 import os
@@ -15,7 +15,7 @@ from matplotlib.colors import Normalize
 import rgm
 from pymplot import showmatrix
 
-os.makedirs('flower', exist_ok=True)
+os.makedirs('output_flower', exist_ok=True)
 plt.rcParams.update({'font.family': 'Arial', 'font.size': 16})
 
 # ==================================================================
@@ -47,11 +47,11 @@ for i, (name, p) in enumerate(models):
     p.generate()
     clip = 2*p.image.std()
     showmatrix(p.vp, colormap='jet', cmin=2000, cmax=4000, imageonly=True,
-               outfile='flower/2d_%02d_vp.png' % i)
+               outfile='output_flower/2d_%02d_vp.png' % i)
     # The fault dip on the faults only (not a number elsewhere, which is not drawn)
     showmatrix(np.where(p.fault > 0, p.fault_dip, np.nan), background=p.image, backcolormap='binary', backclip=clip,
                colormap='jet', cmin=50, cmax=130, imageonly=True,
-               outfile='flower/2d_%02d_dip.png' % i)
+               outfile='output_flower/2d_%02d_dip.png' % i)
     p.free()
 
 # ==================================================================
@@ -65,7 +65,7 @@ units = ['Vp (m/s)', 'Fault dip (degrees)']
 ranges = [[2000, 3000, 4000], [50, 70, 90, 110, 130]]
 
 nrow, ncol = len(models), len(tags)
-panels = [[plt.imread('flower/2d_%02d_%s.png' % (i, tag)) for tag in tags] for i in range(nrow)]
+panels = [[plt.imread('output_flower/2d_%02d_%s.png' % (i, tag)) for tag in tags] for i in range(nrow)]
 
 pw = 4.5
 ph = pw*panels[0][0].shape[0]/panels[0][0].shape[1]
@@ -87,5 +87,5 @@ for j in range(ncol):
     cbar = fig.colorbar(ScalarMappable(norm=Normalize(ranges[j][0], ranges[j][-1]), cmap='jet'), cax=cax,
                         orientation='horizontal', ticks=ranges[j])
     cbar.set_label(units[j])
-fig.savefig('flower_2d.png', dpi=150)
+fig.savefig('output_flower/flower_2d.png', dpi=150)
 plt.close(fig)

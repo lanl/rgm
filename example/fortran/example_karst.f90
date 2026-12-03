@@ -29,6 +29,9 @@ program test
 
     implicit none
 
+    ! All the outputs are written into the folder output_karst
+    call make_directory('./output_karst')
+
     ! ==================================================================
     ! 3D karst with faults
 
@@ -62,10 +65,10 @@ program test
         p%yn_facies = .true.
         p%seed = 404040
         call p%generate
-        call output_array(p%vp, './example_3d_vp_karst_1_151x201x251.bin')
-        call output_array(p%image, './example_3d_image_karst_1_151x201x251.bin')
-        call output_array(p%rgt, './example_3d_rgt_karst_1_151x201x251.bin')
-        call output_array(p%karst, './example_3d_karst_1_151x201x251.bin')
+        call output_array(p%vp, './output_karst/example_3d_vp_karst_1_151x201x251.bin')
+        call output_array(p%image, './output_karst/example_3d_image_karst_1_151x201x251.bin')
+        call output_array(p%rgt, './output_karst/example_3d_rgt_karst_1_151x201x251.bin')
+        call output_array(p%karst, './output_karst/example_3d_karst_1_151x201x251.bin')
 
         print *, '3D karst done'
 
@@ -106,12 +109,12 @@ program test
         p%psf_sigma = [10.0, 1.0, 1.0]
         p%seed = 505050
         call p%generate
-        call output_array(p%vp, './example_3d_vp_karst_2_151x201x251.bin')
-        call output_array(p%vs, './example_3d_vs_karst_2_151x201x251.bin')
-        call output_array(p%rho, './example_3d_rho_karst_2_151x201x251.bin')
-        call output_array(p%image_pp, './example_3d_image_pp_karst_2_151x201x251.bin')
-        call output_array(p%karst, './example_3d_karst_2_151x201x251.bin')
-        call output_array(p%salt, './example_3d_salt_karst_2_151x201x251.bin')
+        call output_array(p%vp, './output_karst/example_3d_vp_karst_2_151x201x251.bin')
+        call output_array(p%vs, './output_karst/example_3d_vs_karst_2_151x201x251.bin')
+        call output_array(p%rho, './output_karst/example_3d_rho_karst_2_151x201x251.bin')
+        call output_array(p%image_pp, './output_karst/example_3d_image_pp_karst_2_151x201x251.bin')
+        call output_array(p%karst, './output_karst/example_3d_karst_2_151x201x251.bin')
+        call output_array(p%salt, './output_karst/example_3d_salt_karst_2_151x201x251.bin')
 
         print *, '3D karst+salt+unconf elastic done'
 
@@ -146,10 +149,10 @@ program test
         p%yn_rgt = .true.
         p%seed = 606060
         call p%generate
-        call output_array(p%vp, './example_2d_vp_karst_1_151x301.bin')
-        call output_array(p%image, './example_2d_image_karst_1_151x301.bin')
-        call output_array(p%rgt, './example_2d_rgt_karst_1_151x301.bin')
-        call output_array(p%karst, './example_2d_karst_1_151x301.bin')
+        call output_array(p%vp, './output_karst/example_2d_vp_karst_1_151x301.bin')
+        call output_array(p%image, './output_karst/example_2d_image_karst_1_151x301.bin')
+        call output_array(p%rgt, './output_karst/example_2d_rgt_karst_1_151x301.bin')
+        call output_array(p%karst, './output_karst/example_2d_karst_1_151x301.bin')
 
         print *, '2D karst done'
 
@@ -185,9 +188,9 @@ program test
         p%psf_sigma = [10.0, 1.0]
         p%seed = 707070
         call p%generate
-        call output_array(p%vp, './example_2d_vp_karst_2_151x301.bin')
-        call output_array(p%image, './example_2d_image_karst_2_151x301.bin')
-        call output_array(p%karst, './example_2d_karst_2_151x301.bin')
+        call output_array(p%vp, './output_karst/example_2d_vp_karst_2_151x301.bin')
+        call output_array(p%image, './output_karst/example_2d_image_karst_2_151x301.bin')
+        call output_array(p%karst, './output_karst/example_2d_karst_2_151x301.bin')
 
         print *, '2D karst+unconf done'
 

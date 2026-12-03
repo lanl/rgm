@@ -5,6 +5,9 @@
 # x_showslice.
 # =============================================================================
 
+# The inputs and the figures are in the folder output_rgm3_curved
+Dir.chdir('output_rgm3_curved')
+
 n1 = 171
 n2 = 251
 n3 = 251
@@ -36,7 +39,7 @@ system "x_showslice -in=example_3d_fdip_vstrike_1.bin -background=example_3d_ima
 # displacement decaying away from the faults (fault drag / rollover /
 # blind-fault folding)
 
-for tag in ['vdisp_1', 'vdisp_decay_1']
+for tag in ['vdisp_1', 'decay_1']
 
     system "x_showslice -in=example_3d_fdisp_#{tag}.bin -background=example_3d_image_#{tag}.bin \
         #{fopts} -alphas=0:0,0.49:0,0.5:1 -unit='Fault displacement (grid number)' \
@@ -49,7 +52,7 @@ end
 # Velocity models: strike-varying faults; spatially varying displacement;
 # and spatially varying displacement with decay (drag/rollover in the model)
 
-for tag in ['vstrike_1', 'vdisp_1', 'vdisp_decay_1']
+for tag in ['vstrike_1', 'vdisp_1', 'decay_1']
 
     system "x_showslice -in=example_3d_vp_#{tag}.bin #{opts} -unit='Vp (m/s)' \
         -out=example_3d_vp_#{tag}.png &"

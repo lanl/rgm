@@ -2,8 +2,8 @@
 # Reflector shapes, compared on models that share their faults: the bottom
 # reflector of each model has another shape, and the layers above it follow
 # it. The images are dip-independent, so steep limbs are imaged. The panels are
-# plotted with pymplot into the folder reflector_shape, and assembled into the
-# figures reflector_shape_2d.png and reflector_shape_3d.png.
+# plotted with pymplot into the folder output_reflector_shape, and assembled
+# there into the figures reflector_shape_2d.png and reflector_shape_3d.png.
 #
 # For gaussian and cauchy, the bump heights are drawn from refl_height. A range
 # that does not start at zero, such as [40, 80], gives bumps of similar height;
@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 import rgm
 from pymplot import showmatrix, showslice
 
-os.makedirs('reflector_shape', exist_ok=True)
+os.makedirs('output_reflector_shape', exist_ok=True)
 plt.rcParams.update({'font.family': 'Arial', 'font.size': 16})
 
 # ==================================================================
@@ -97,7 +97,7 @@ models2 = [
 for tag, title, p in models2:
     p.generate()
     showmatrix(p.image, colormap='binary', clip=2*p.image.std(), imageonly=True,
-               outfile='reflector_shape/2d_%s.png' % tag)
+               outfile='output_reflector_shape/2d_%s.png' % tag)
     p.free()
 print('2D reflector shapes done')
 
@@ -172,7 +172,7 @@ for tag, title, q in models3:
     try:
         showslice(q.image, colormap='binary', cmin=-clip, cmax=clip, render='3d',
                   slice1=3*q.image.shape[0]//4, slice2=q.image.shape[1] - 2, slice3=q.image.shape[2] - 2,
-                  outfile='reflector_shape/3d_%s.png' % tag)
+                  outfile='output_reflector_shape/3d_%s.png' % tag)
     except SystemExit:
         pass
     q.free()
@@ -185,7 +185,7 @@ for tag, title, q in models3:
 
 for dim, models in [('2d', models2), ('3d', models3)]:
 
-    panels = [plt.imread('reflector_shape/%s_%s.png' % (dim, tag)) for tag, title, model in models]
+    panels = [plt.imread('output_reflector_shape/%s_%s.png' % (dim, tag)) for tag, title, model in models]
     if dim == '3d':
         r0, r1, c0, c1 = 10000, 0, 10000, 0
         for img in panels:
@@ -212,5 +212,5 @@ for dim, models in [('2d', models2), ('3d', models3)]:
         if dim == '3d':
             ax.axis('off')
         fig.text((x + 0.5*pw)/fw, (y + ph + 0.45*th)/fh, title, ha='center', va='center')
-    fig.savefig('reflector_shape_%s.png' % dim, dpi=200)
+    fig.savefig('output_reflector_shape/reflector_shape_%s.png' % dim, dpi=200)
     plt.close(fig)

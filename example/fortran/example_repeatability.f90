@@ -6,6 +6,9 @@ program test
 
     implicit none
 
+    ! All the outputs are written into the folder output_repeatability
+    call make_directory('./output_repeatability')
+
     block
 
         type(rgm3_curved) :: p
@@ -38,35 +41,35 @@ program test
             p%seed = 1
             call p%generate
             call plot_histogram(p%vp)
-            call output_array(p%vp, './random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
+            call output_array(p%vp, './output_repeatability/random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
             print *, iter, p%seed
             print *
 
             p%seed = 123
             call p%generate
             call plot_histogram(p%vp)
-            call output_array(p%vp, './random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
+            call output_array(p%vp, './output_repeatability/random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
             print *, iter, p%seed
             print *
 
             p%seed = 12345
             call p%generate
             call plot_histogram(p%vp)
-            call output_array(p%vp, './random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
+            call output_array(p%vp, './output_repeatability/random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
             print *, iter, p%seed
             print *
 
             p%seed = 123456
             call p%generate
             call plot_histogram(p%vp)
-            call output_array(p%vp, './random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
+            call output_array(p%vp, './output_repeatability/random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
             print *, iter, p%seed
             print *
 
             p%seed = 1234567
             call p%generate
             call plot_histogram(p%vp)
-            call output_array(p%vp, './random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
+            call output_array(p%vp, './output_repeatability/random_repeatability_'//num2str(iter)//'_seed='//num2str(p%seed)//'.bin')
             print *, iter, p%seed
             print *
 

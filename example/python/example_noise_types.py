@@ -5,8 +5,8 @@
 # spectrum); and the migration noise (random noise after a fast Stolt
 # migration) for four values of its growth with depth, at a higher level, and
 # together with uneven illumination and trace jitter. The panels are plotted
-# with pymplot into the folder noise_types, and assembled into the figure
-# noise_types_2d.png.
+# with pymplot into the folder output_noise_types, and assembled there into the
+# figure noise_types_2d.png.
 #
 # noise_level has a different meaning for each type: the ratio of the noise
 # peak to the image peak for normal, uniform and exp (to the reflectivity peak
@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 import rgm
 from pymplot import showmatrix
 
-os.makedirs('noise_types', exist_ok=True)
+os.makedirs('output_noise_types', exist_ok=True)
 plt.rcParams.update({'font.family': 'Arial', 'font.size': 16})
 
 # ==================================================================
@@ -127,7 +127,7 @@ models = [
 for tag, title, p in models:
     p.generate()
     showmatrix(p.image, colormap='binary', clip=2*p.image.std(), imageonly=True,
-               outfile='noise_types/2d_%s.png' % tag)
+               outfile='output_noise_types/2d_%s.png' % tag)
     p.free()
 
 # ==================================================================
@@ -135,7 +135,7 @@ for tag, title, p in models:
 # inches: panel width pw and height ph, title height th, and gap between the
 # panels.
 
-panels = [plt.imread('noise_types/2d_%s.png' % tag) for tag, title, model in models]
+panels = [plt.imread('output_noise_types/2d_%s.png' % tag) for tag, title, model in models]
 
 ncol = 2
 nrow = len(models)//ncol
@@ -154,5 +154,5 @@ for k, (tag, title, model) in enumerate(models):
     ax.set_xticks([])
     ax.set_yticks([])
     fig.text((x + 0.5*pw)/fw, (y + ph + 0.45*th)/fh, title, ha='center', va='center')
-fig.savefig('noise_types_2d.png', dpi=200)
+fig.savefig('output_noise_types/noise_types_2d.png', dpi=200)
 plt.close(fig)

@@ -7,6 +7,9 @@ program test
 
     implicit none
 
+    ! All the outputs are written into the folder output_rgm2_curved
+    call make_directory('./output_rgm2_curved')
+
     ! ==================================================================
     ! Spatially varying (diminishing) fault displacement
 
@@ -35,20 +38,20 @@ program test
         p%psf_sigma = [10.0, 1.0]
         p%seed = 22334455
         call p%generate
-        call output_array(p%vp, './example_2d_vp_vdisp_1.bin')
-        call output_array(p%image, './example_2d_image_vdisp_1.bin')
-        call output_array(p%fault, './example_2d_fault_vdisp_1.bin')
-        call output_array(p%fault_disp, './example_2d_fdisp_vdisp_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_vdisp_1.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_vdisp_1.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_vdisp_1.bin')
+        call output_array(p%fault_disp, './output_rgm2_curved/example_2d_fdisp_vdisp_1.bin')
 
         ! Additionally decay the displacement away from the faults
         ! (fault drag, rollover, and blind-fault folding)
         p%yn_disp_decay = .true.
         p%disp_decay_width = [0.3, 0.5]
         call p%generate
-        call output_array(p%vp, './example_2d_vp_vdisp_decay_1.bin')
-        call output_array(p%image, './example_2d_image_vdisp_decay_1.bin')
-        call output_array(p%fault, './example_2d_fault_vdisp_decay_1.bin')
-        call output_array(p%fault_disp, './example_2d_fdisp_vdisp_decay_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_vdisp_decay_1.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_vdisp_decay_1.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_vdisp_decay_1.bin')
+        call output_array(p%fault_disp, './output_rgm2_curved/example_2d_fdisp_vdisp_decay_1.bin')
 
     end block
 
@@ -80,9 +83,9 @@ program test
         p%thrust_tip_z = [0.1, 0.5]
         p%seed = 251
         call p%generate
-        call output_array(p%vp, './example_2d_vp_thrust_imbricate.bin')
-        call output_array(p%image, './example_2d_image_thrust_imbricate.bin')
-        call output_array(p%fault, './example_2d_fault_thrust_imbricate.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_thrust_imbricate.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_thrust_imbricate.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_thrust_imbricate.bin')
 
         ! Duplex: four thrusts that share a floor (decollement) and a roof
         p%nthrust = 4
@@ -91,9 +94,9 @@ program test
         p%thrust_roof_z = [0.5, 0.55]
         p%seed = 212
         call p%generate
-        call output_array(p%vp, './example_2d_vp_thrust_duplex.bin')
-        call output_array(p%image, './example_2d_image_thrust_duplex.bin')
-        call output_array(p%fault, './example_2d_fault_thrust_duplex.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_thrust_duplex.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_thrust_duplex.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_thrust_duplex.bin')
 
         ! Pop-up: a forethrust and a backthrust that root together at depth
         p%nthrust = 2
@@ -104,9 +107,9 @@ program test
         p%thrust_tip_z = [0.25, 0.45]
         p%seed = 213
         call p%generate
-        call output_array(p%vp, './example_2d_vp_thrust_popup.bin')
-        call output_array(p%image, './example_2d_image_thrust_popup.bin')
-        call output_array(p%fault, './example_2d_fault_thrust_popup.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_thrust_popup.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_thrust_popup.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_thrust_popup.bin')
 
     end block
 
@@ -140,7 +143,7 @@ program test
         p%unconf_height = [15, 15]
         p%unconf_smooth = 0
         call p%generate
-        call output_array(p%vp, './example_2d_unconf_type_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_unconf_type_1.bin')
 
         ! Paraconformity
         p%refl_height = [0.0, 1.0]
@@ -153,7 +156,7 @@ program test
         p%unconf_height = [0, 0]
         p%unconf_smooth = 15
         call p%generate
-        call output_array(p%vp, './example_2d_unconf_type_2.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_unconf_type_2.bin')
 
         ! Angular unconformity
         p%nf = 4
@@ -167,7 +170,7 @@ program test
         p%unconf_height = [5, 5]
         p%unconf_smooth = 15
         call p%generate
-        call output_array(p%vp, './example_2d_unconf_type_3.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_unconf_type_3.bin')
 
         ! Angular unconformity
         p%nf = 4
@@ -181,7 +184,7 @@ program test
         p%unconf_height = [20, 20]
         p%unconf_smooth = 0
         call p%generate
-        call output_array(p%vp, './example_2d_unconf_type_4.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_unconf_type_4.bin')
 
         ! Nonconformity
         p%nf = 4
@@ -200,7 +203,7 @@ program test
         p%salt_nnode = 5
         p%salt_radius = [36.0, 36.0]
         call p%generate
-        call output_array(p%vp, './example_2d_unconf_type_5.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_unconf_type_5.bin')
 
         ! Nonconformity
         p%lwh = 0.1
@@ -216,7 +219,7 @@ program test
         p%salt_top_z = [0.4, 0.4]
         p%salt_radius = [120, 120]
         call p%generate
-        call output_array(p%vp, './example_2d_unconf_type_6.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_unconf_type_6.bin')
 
     end block
 
@@ -267,8 +270,8 @@ program test
             end do
         end do
 
-        call output_array(ctime, './ctime2.bin', transp=.true.)
-        call output_array(ctime, './ctime2.txt', transp=.true., ascii=.true.)
+        call output_array(ctime, './output_rgm2_curved/ctime2.bin', transp=.true.)
+        call output_array(ctime, './output_rgm2_curved/ctime2.txt', transp=.true., ascii=.true.)
 
     end block
 
@@ -290,18 +293,18 @@ program test
         r = random(n2, seed=123)
         rr = gauss_filt(r, 15.0)
         rr = rescale(rr, [0.0, 1.0])
-        call output_array(rr, './random_1d.bin')
+        call output_array(rr, './output_rgm2_curved/random_1d.bin')
 
         t = random(n2, n3, seed=246)
         tt = gauss_filt(t, [15.0, 15.0])
         tt = rescale(tt, [0.0, 1.0])
-        call output_array(tt, './random_2d.bin')
+        call output_array(tt, './output_rgm2_curved/random_2d.bin')
 
         ! Gaussian
         r = rescale(gaussian(linspace(0.0, n2 - 1.0, n2), 50.0, 20.0), [0.0, 10.0]) &
             + rescale(gaussian(linspace(0.0, n2 - 1.0, n2), 150.0, 40.0), [0.0, 20.0])
         r = rescale(r, [0.0, 1.0])
-        call output_array(r, 'gaussian_1d.bin')
+        call output_array(r, './output_rgm2_curved/gaussian_1d.bin')
 
         t = rescale(gaussian(linspace(0.0, n2 - 1.0, n2), linspace(0.0, n3 - 1.0, n3), &
             [50.0, 60.0], [40.0, 30.0], 30*real(const_deg2rad)), [0.0, 10.0]) &
@@ -310,13 +313,13 @@ program test
             + rescale(gaussian(linspace(0.0, n2 - 1.0, n2), linspace(0.0, n3 - 1.0, n3), &
             [50.0, 250.0], [30.0, 40.0], 120*real(const_deg2rad)), [0.0, 15.0])
         t = rescale(t, [0.0, 1.0])
-        call output_array(t, 'gaussian_2d.bin')
+        call output_array(t, './output_rgm2_curved/gaussian_2d.bin')
 
         ! Cauchy
         r = rescale(cauchy(linspace(0.0, n2 - 1.0, n2), 50.0, 20.0), [0.0, 10.0]) &
             + rescale(cauchy(linspace(0.0, n2 - 1.0, n2), 150.0, 40.0), [0.0, 20.0])
         r = rescale(r, [0.0, 1.0])
-        call output_array(r, 'cauchy_1d.bin')
+        call output_array(r, './output_rgm2_curved/cauchy_1d.bin')
 
         t = rescale(cauchy(linspace(0.0, n2 - 1.0, n2), linspace(0.0, n3 - 1.0, n3), &
             [50.0, 60.0], [40.0, 30.0], 30*real(const_deg2rad)), [0.0, 10.0]) &
@@ -325,7 +328,7 @@ program test
             + rescale(cauchy(linspace(0.0, n2 - 1.0, n2), linspace(0.0, n3 - 1.0, n3), &
             [50.0, 250.0], [30.0, 40.0], 120*real(const_deg2rad)), [0.0, 15.0])
         t = rescale(t, [0.0, 1.0])
-        call output_array(t, 'cauchy_2d.bin')
+        call output_array(t, './output_rgm2_curved/cauchy_2d.bin')
 
         ! Perlin
         pn%n1 = n2
@@ -334,7 +337,7 @@ program test
         r = pn%generate()
         r = gauss_filt(r, 2.0)
         r = rescale(r, [0.0, 1.0])
-        call output_array(r, 'perlin_1d.bin')
+        call output_array(r, './output_rgm2_curved/perlin_1d.bin')
 
         qn%n1 = n2
         qn%n2 = n3
@@ -343,7 +346,7 @@ program test
         t = qn%generate()
         t = gauss_filt(t, [2.0, 2.0])
         t = rescale(t, [0.0, 1.0])
-        call output_array(t, 'perlin_2d.bin')
+        call output_array(t, './output_rgm2_curved/perlin_2d.bin')
 
     end block
 
@@ -373,9 +376,9 @@ program test
         p%seed = 123
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unfaulted_1.bin')
-        call output_array(p%rgt, './example_2d_rgt_unfaulted_1.bin')
-        call output_array(p%image, './example_2d_image_unfaulted_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unfaulted_1.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unfaulted_1.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unfaulted_1.bin')
 
     end block
 
@@ -402,9 +405,9 @@ program test
         p%seed = 456
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unfaulted_2.bin')
-        call output_array(p%rgt, './example_2d_rgt_unfaulted_2.bin')
-        call output_array(p%image, './example_2d_image_unfaulted_2.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unfaulted_2.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unfaulted_2.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unfaulted_2.bin')
 
     end block
 
@@ -431,9 +434,9 @@ program test
         p%seed = 888
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unfaulted_3.bin')
-        call output_array(p%rgt, './example_2d_rgt_unfaulted_3.bin')
-        call output_array(p%image, './example_2d_image_unfaulted_3.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unfaulted_3.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unfaulted_3.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unfaulted_3.bin')
 
     end block
 
@@ -462,9 +465,9 @@ program test
         p%seed = 789
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unfaulted_4.bin')
-        call output_array(p%rgt, './example_2d_rgt_unfaulted_4.bin')
-        call output_array(p%image, './example_2d_image_unfaulted_4.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unfaulted_4.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unfaulted_4.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unfaulted_4.bin')
 
     end block
 
@@ -496,11 +499,11 @@ program test
         p%seed = 123
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_faulted_1.bin')
-        call output_array(p%rgt, './example_2d_rgt_faulted_1.bin')
-        call output_array(p%image, './example_2d_image_faulted_1.bin')
-        call output_array(p%fault, './example_2d_fault_1.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_faulted_1.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_faulted_1.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_faulted_1.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_1.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_1.bin')
 
     end block
 
@@ -530,11 +533,11 @@ program test
         p%seed = 456
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_faulted_2.bin')
-        call output_array(p%rgt, './example_2d_rgt_faulted_2.bin')
-        call output_array(p%image, './example_2d_image_faulted_2.bin')
-        call output_array(p%fault, './example_2d_fault_2.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_2.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_faulted_2.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_faulted_2.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_faulted_2.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_2.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_2.bin')
 
     end block
 
@@ -564,11 +567,11 @@ program test
         p%seed = 888
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_faulted_3.bin')
-        call output_array(p%rgt, './example_2d_rgt_faulted_3.bin')
-        call output_array(p%image, './example_2d_image_faulted_3.bin')
-        call output_array(p%fault, './example_2d_fault_3.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_3.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_faulted_3.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_faulted_3.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_faulted_3.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_3.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_3.bin')
 
     end block
 
@@ -600,11 +603,11 @@ program test
         p%seed = 789
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_faulted_4.bin')
-        call output_array(p%rgt, './example_2d_rgt_faulted_4.bin')
-        call output_array(p%image, './example_2d_image_faulted_4.bin')
-        call output_array(p%fault, './example_2d_fault_4.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_4.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_faulted_4.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_faulted_4.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_faulted_4.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_4.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_4.bin')
 
     end block
 
@@ -637,9 +640,9 @@ program test
         p%yn_salt = .true.
         p%nsalt = 2
         call p%generate
-        call output_array(p%vp, './example_2d_vp_salt_1.bin')
-        call output_array(p%rgt, './example_2d_rgt_salt_1.bin')
-        call output_array(p%image, './example_2d_image_salt_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_salt_1.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_salt_1.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_salt_1.bin')
 
     end block
 
@@ -672,9 +675,9 @@ program test
         p%salt_radius = [25.0, 45.0]
         p%salt_top_z = [0.5, 0.8]
         call p%generate
-        call output_array(p%vp, './example_2d_vp_salt_2.bin')
-        call output_array(p%rgt, './example_2d_rgt_salt_2.bin')
-        call output_array(p%image, './example_2d_image_salt_2.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_salt_2.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_salt_2.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_salt_2.bin')
 
     end block
 
@@ -708,9 +711,9 @@ program test
         p%salt_radius = [15.0, 45.0]
         p%salt_top_z = [0.4, 0.7]
         call p%generate
-        call output_array(p%vp, './example_2d_vp_salt_3.bin')
-        call output_array(p%rgt, './example_2d_rgt_salt_3.bin')
-        call output_array(p%image, './example_2d_image_salt_3.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_salt_3.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_salt_3.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_salt_3.bin')
 
     end block
 
@@ -745,9 +748,9 @@ program test
         p%salt_radius_variation = 0.9
         p%salt_top_z = [0.4, 0.9]
         call p%generate
-        call output_array(p%vp, './example_2d_vp_salt_4.bin')
-        call output_array(p%rgt, './example_2d_rgt_salt_4.bin')
-        call output_array(p%image, './example_2d_image_salt_4.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_salt_4.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_salt_4.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_salt_4.bin')
 
     end block
 
@@ -781,11 +784,11 @@ program test
         p%unconf_z = [0.1, 0.3]
         p%unconf_height = [20.0, 30.0]
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unconf_1.bin')
-        call output_array(p%rgt, './example_2d_rgt_unconf_1.bin')
-        call output_array(p%image, './example_2d_image_unconf_1.bin')
-        call output_array(p%fault, './example_2d_fault_unconf_1.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_unconf_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unconf_1.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unconf_1.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unconf_1.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_unconf_1.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_unconf_1.bin')
 
     end block
 
@@ -818,11 +821,11 @@ program test
         p%unconf_smooth = 3
         p%unconf_height = [5.0, 10.0]
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unconf_2.bin')
-        call output_array(p%rgt, './example_2d_rgt_unconf_2.bin')
-        call output_array(p%image, './example_2d_image_unconf_2.bin')
-        call output_array(p%fault, './example_2d_fault_unconf_2.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_unconf_2.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unconf_2.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unconf_2.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unconf_2.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_unconf_2.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_unconf_2.bin')
 
     end block
 
@@ -866,12 +869,12 @@ program test
         p%unconf_height = [5.0, 15.0]
         p%yn_facies = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unconf_3.bin')
-        call output_array(p%rgt, './example_2d_rgt_unconf_3.bin')
-        call output_array(p%image, './example_2d_image_unconf_3.bin')
-        call output_array(p%fault, './example_2d_fault_unconf_3.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_unconf_3.bin')
-        call output_array(p%facies, './example_2d_facies_unconf_3.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unconf_3.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unconf_3.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unconf_3.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_unconf_3.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_unconf_3.bin')
+        call output_array(p%facies, './output_rgm2_curved/example_2d_facies_unconf_3.bin')
 
     end block
 
@@ -908,11 +911,11 @@ program test
         p%unconf_smooth = 20
         p%unconf_height = [10.0, 20.0]
         call p%generate
-        call output_array(p%vp, './example_2d_vp_unconf_4.bin')
-        call output_array(p%rgt, './example_2d_rgt_unconf_4.bin')
-        call output_array(p%image, './example_2d_image_unconf_4.bin')
-        call output_array(p%fault, './example_2d_fault_unconf_4.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_unconf_4.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_unconf_4.bin')
+        call output_array(p%rgt, './output_rgm2_curved/example_2d_rgt_unconf_4.bin')
+        call output_array(p%image, './output_rgm2_curved/example_2d_image_unconf_4.bin')
+        call output_array(p%fault, './output_rgm2_curved/example_2d_fault_unconf_4.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_unconf_4.bin')
 
     end block
 
@@ -949,19 +952,19 @@ program test
         p%unconf_height = [10.0, 20.0]
         p%yn_elastic = .true.
         call p%generate
-        call output_array(p%vp, './example_2d_vp_elastic_1.bin')
-        call output_array(p%vs, './example_2d_vs_elastic_1.bin')
-        call output_array(p%rho, './example_2d_rho_elastic_1.bin')
-        call output_array(p%fault_dip, './example_2d_fdip_elastic_1.bin')
-        call output_array(p%image_pp, './example_2d_image_pp_elastic_1.bin')
-        call output_array(p%image_ps, './example_2d_image_ps_elastic_1.bin')
-        call output_array(p%image_sp, './example_2d_image_sp_elastic_1.bin')
-        call output_array(p%image_ss, './example_2d_image_ss_elastic_1.bin')
+        call output_array(p%vp, './output_rgm2_curved/example_2d_vp_elastic_1.bin')
+        call output_array(p%vs, './output_rgm2_curved/example_2d_vs_elastic_1.bin')
+        call output_array(p%rho, './output_rgm2_curved/example_2d_rho_elastic_1.bin')
+        call output_array(p%fault_dip, './output_rgm2_curved/example_2d_fdip_elastic_1.bin')
+        call output_array(p%image_pp, './output_rgm2_curved/example_2d_image_pp_elastic_1.bin')
+        call output_array(p%image_ps, './output_rgm2_curved/example_2d_image_ps_elastic_1.bin')
+        call output_array(p%image_sp, './output_rgm2_curved/example_2d_image_sp_elastic_1.bin')
+        call output_array(p%image_ss, './output_rgm2_curved/example_2d_image_ss_elastic_1.bin')
 
-        call output_array(fftshift(abs(fft(p%image_pp))), './spec_pp.bin')
-        call output_array(fftshift(abs(fft(p%image_ps))), './spec_ps.bin')
-        call output_array(fftshift(abs(fft(p%image_sp))), './spec_sp.bin')
-        call output_array(fftshift(abs(fft(p%image_ss))), './spec_ss.bin')
+        call output_array(fftshift(abs(fft(p%image_pp))), './output_rgm2_curved/spec_pp.bin')
+        call output_array(fftshift(abs(fft(p%image_ps))), './output_rgm2_curved/spec_ps.bin')
+        call output_array(fftshift(abs(fft(p%image_sp))), './output_rgm2_curved/spec_sp.bin')
+        call output_array(fftshift(abs(fft(p%image_ss))), './output_rgm2_curved/spec_ss.bin')
 
     end block
 

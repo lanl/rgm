@@ -1,8 +1,8 @@
 #
 # One model for each type of fault that rgm2 and rgm3 generate. The panels
 # (velocity, image, fault dip, fault displacement, in 3D fault strike, and RGT)
-# are plotted with pymplot into the folder fault_types, and assembled into the
-# figures fault_types_2d.png and fault_types_3d.png.
+# are plotted with pymplot into the folder output_fault_types, and assembled
+# there into the figures fault_types_2d.png and fault_types_3d.png.
 #
 
 import os
@@ -14,7 +14,7 @@ from matplotlib.colors import Normalize
 import rgm
 from pymplot import showmatrix, showslice
 
-os.makedirs('fault_types', exist_ok=True)
+os.makedirs('output_fault_types', exist_ok=True)
 plt.rcParams.update({'font.family': 'Arial', 'font.size': 16})
 
 # ==================================================================
@@ -95,17 +95,17 @@ for i, (name, p) in enumerate(models2):
     p.generate()
     clip = 2*p.image.std()
     showmatrix(p.vp, colormap='jet', cmin=2000, cmax=4000, imageonly=True,
-               outfile='fault_types/2d_%02d_vp.png' % i)
+               outfile='output_fault_types/2d_%02d_vp.png' % i)
     showmatrix(p.image, colormap='binary', clip=clip, imageonly=True,
-               outfile='fault_types/2d_%02d_image.png' % i)
+               outfile='output_fault_types/2d_%02d_image.png' % i)
     showmatrix(p.fault_dip, background=p.image, backcolormap='binary', backclip=clip,
                colormap='jet', cmin=0, cmax=180, alphas='0:0,0.5:1', imageonly=True,
-               outfile='fault_types/2d_%02d_dip.png' % i)
+               outfile='output_fault_types/2d_%02d_dip.png' % i)
     showmatrix(abs(p.fault_disp), background=p.image, backcolormap='binary', backclip=clip,
                colormap='jet', cmin=0, cmax=40, alphas='0:0,0.5:1', imageonly=True,
-               outfile='fault_types/2d_%02d_disp.png' % i)
+               outfile='output_fault_types/2d_%02d_disp.png' % i)
     showmatrix(p.rgt, colormap='magma', cmin=0, cmax=1, imageonly=True,
-               outfile='fault_types/2d_%02d_rgt.png' % i)
+               outfile='output_fault_types/2d_%02d_rgt.png' % i)
     p.free()
 
 # ==================================================================
@@ -208,12 +208,12 @@ for i, (name, q) in enumerate(models3):
             if tag in ('vp', 'image', 'rgt'):
                 showslice(data, colormap=colormap, cmin=cmin, cmax=cmax, render='3d',
                           slice1=3*q.vp.shape[0]//4, slice2=q.vp.shape[1] - 2, slice3=q.vp.shape[2] - 2,
-                          outfile='fault_types/3d_%02d_%s.png' % (i, tag))
+                          outfile='output_fault_types/3d_%02d_%s.png' % (i, tag))
             else:
                 showslice(data, background=q.image, backcolormap='binary', backclip=clip,
                           colormap=colormap, cmin=cmin, cmax=cmax, alphas='0:0,0.5:1', render='3d',
                           slice1=3*q.vp.shape[0]//4, slice2=q.vp.shape[1] - 2, slice3=q.vp.shape[2] - 2,
-                          outfile='fault_types/3d_%02d_%s.png' % (i, tag))
+                          outfile='output_fault_types/3d_%02d_%s.png' % (i, tag))
         except SystemExit:
             pass
     q.free()
@@ -234,7 +234,7 @@ for dim, models, tags, titles, ranges in [
          [[2000, 3000, 4000], None, [0, 60, 120, 180], [0, 10, 20, 30, 40], [0, 60, 120, 180], [0, 0.5, 1]])]:
 
     nrow, ncol = len(models), len(tags)
-    panels = [[plt.imread('fault_types/%s_%02d_%s.png' % (dim, i, tag)) for tag in tags] for i in range(nrow)]
+    panels = [[plt.imread('output_fault_types/%s_%02d_%s.png' % (dim, i, tag)) for tag in tags] for i in range(nrow)]
     if dim == '3d':
         r0, r1, c0, c1 = 10000, 0, 10000, 0
         for row in panels:
@@ -267,5 +267,5 @@ for dim, models, tags, titles, ranges in [
             cmap = 'magma' if tags[j] == 'rgt' else 'jet'
             fig.colorbar(ScalarMappable(norm=Normalize(ranges[j][0], ranges[j][-1]), cmap=cmap), cax=cax,
                          orientation='horizontal', ticks=ranges[j])
-    fig.savefig('fault_types_%s.png' % dim, dpi=150)
+    fig.savefig('output_fault_types/fault_types_%s.png' % dim, dpi=150)
     plt.close(fig)

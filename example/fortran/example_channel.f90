@@ -32,6 +32,9 @@ program test
     character(len=24), dimension(1:4) :: shapes
     integer :: i
 
+    ! All the outputs are written into the folder output_channel
+    call make_directory('./output_channel')
+
     shapes = ['meander_channel ', 'meander_canyon  ', 'drainage_channel', 'drainage_canyon ']
 
     ! ==================================================================
@@ -77,10 +80,10 @@ program test
             p%yn_facies = .true.
             !p%seed = 101010 + i
             call p%generate
-            call output_array(p%vp, './example_3d_vp_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
-            call output_array(p%image, './example_3d_image_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
-            call output_array(p%rgt, './example_3d_rgt_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
-            call output_array(p%facies, './example_3d_facies_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
+            call output_array(p%vp, './output_channel/example_3d_vp_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
+            call output_array(p%image, './output_channel/example_3d_image_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
+            call output_array(p%rgt, './output_channel/example_3d_rgt_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
+            call output_array(p%facies, './output_channel/example_3d_facies_unconf_'//tidy(shapes(i))//'_151x201x251.bin')
 
         end block
 
@@ -123,9 +126,9 @@ program test
             p%yn_rgt = .true.
             !p%seed = 202020 + i
             call p%generate
-            call output_array(p%vp, './example_2d_vp_unconf_'//tidy(shapes(i))//'_151x301.bin')
-            call output_array(p%image, './example_2d_image_unconf_'//tidy(shapes(i))//'_151x301.bin')
-            call output_array(p%rgt, './example_2d_rgt_unconf_'//tidy(shapes(i))//'_151x301.bin')
+            call output_array(p%vp, './output_channel/example_2d_vp_unconf_'//tidy(shapes(i))//'_151x301.bin')
+            call output_array(p%image, './output_channel/example_2d_image_unconf_'//tidy(shapes(i))//'_151x301.bin')
+            call output_array(p%rgt, './output_channel/example_2d_rgt_unconf_'//tidy(shapes(i))//'_151x301.bin')
 
         end block
 
@@ -168,9 +171,9 @@ program test
         p%yn_rgt = .true.
         p%seed = 303030
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unconf_channel_salt_151x201x251.bin')
-        call output_array(p%image, './example_3d_image_unconf_channel_salt_151x201x251.bin')
-        call output_array(p%salt, './example_3d_salt_unconf_channel_salt_151x201x251.bin')
+        call output_array(p%vp, './output_channel/example_3d_vp_unconf_channel_salt_151x201x251.bin')
+        call output_array(p%image, './output_channel/example_3d_image_unconf_channel_salt_151x201x251.bin')
+        call output_array(p%salt, './output_channel/example_3d_salt_unconf_channel_salt_151x201x251.bin')
 
         print *, '3D channel+salt done'
 

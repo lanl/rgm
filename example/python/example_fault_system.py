@@ -2,7 +2,8 @@
 # Fault systems that combine thrust faults, flower-like branched faults, and
 # faults, in three 2D models. The panels (velocity, the fault indices on the
 # relative geologic time, and the fault dip on the seismic image) are
-# assembled into the figure fault_system_2d.png.
+# assembled into the figure fault_system_2d.png in the folder
+# output_fault_system.
 #
 
 import os
@@ -15,7 +16,7 @@ from matplotlib.colors import Normalize, ListedColormap, BoundaryNorm
 import rgm
 from pymplot import showmatrix
 
-os.makedirs('fault_system', exist_ok=True)
+os.makedirs('output_fault_system', exist_ok=True)
 plt.rcParams.update({'font.family': 'Arial', 'font.size': 16})
 
 # ==================================================================
@@ -50,11 +51,11 @@ fault = []
 for i, (name, p) in enumerate(models):
     p.generate()
     showmatrix(p.vp, colormap='jet', cmin=2000, cmax=4000, imageonly=True,
-               outfile='fault_system/2d_%02d_vp.png' % i)
+               outfile='output_fault_system/2d_%02d_vp.png' % i)
     # The fault dip on the faults only (not a number elsewhere, which is not drawn)
     showmatrix(np.where(p.fault > 0, p.fault_dip, np.nan), background=p.image, backcolormap='binary',
                backclip=2*p.image.std(), colormap='jet', cmin=0, cmax=180, imageonly=True,
-               outfile='fault_system/2d_%02d_dip.png' % i)
+               outfile='output_fault_system/2d_%02d_dip.png' % i)
     rgt.append(p.rgt.copy())
     fault.append(p.fault.copy())
     p.free()
@@ -87,13 +88,13 @@ for i in range(nrow):
     for j in range(ncol):
         ax = fig.add_axes([(lw + j*(pw + gap))/fw, y/fh, pw/fw, ph/fh])
         if j == 0:
-            ax.imshow(plt.imread('fault_system/2d_%02d_vp.png' % i), interpolation='antialiased', aspect='auto')
+            ax.imshow(plt.imread('output_fault_system/2d_%02d_vp.png' % i), interpolation='antialiased', aspect='auto')
         elif j == 1:
             ax.imshow(rgt[i], cmap='gray', alpha=0.3, interpolation='nearest', aspect='auto')
             ax.imshow(np.ma.masked_where(fault[i] == 0, fault[i]), cmap=fmap, norm=fnorm, interpolation='nearest',
                       aspect='auto')
         else:
-            ax.imshow(plt.imread('fault_system/2d_%02d_dip.png' % i), interpolation='antialiased', aspect='auto')
+            ax.imshow(plt.imread('output_fault_system/2d_%02d_dip.png' % i), interpolation='antialiased', aspect='auto')
         ax.set_xticks([])
         ax.set_yticks([])
     fig.text((lw - 0.5)/fw, (y + 0.5*ph)/fh, models[i][0], rotation=90, ha='center', va='center')
@@ -106,5 +107,5 @@ for j, (norm, cmap, ticks, label) in enumerate(bars):
     cbar = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax, orientation='horizontal', ticks=ticks)
     cbar.minorticks_off()
     cbar.set_label(label)
-fig.savefig('fault_system_2d.png', dpi=192)
+fig.savefig('output_fault_system/fault_system_2d.png', dpi=192)
 plt.close(fig)

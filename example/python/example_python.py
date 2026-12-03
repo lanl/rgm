@@ -3,11 +3,14 @@
 # Examples of the RGM v2.0 features through the Python interface: folded
 # layers, faults, thrust faults, unconformities, salt bodies, karst cave
 # systems, and elastic models. The figures are plotted with pymplot and
-# written to the current directory.
+# written to the folder output_python.
 #
 
+import os
 import rgm
 from pymplot import showmatrix, showslice
+
+os.makedirs('output_python', exist_ok=True)
 
 # # ==================================================================
 # # Layers and folds
@@ -19,13 +22,13 @@ from pymplot import showmatrix, showslice
 #              noise_level=0.01, psf_sigma=[10.0, 1.0], yn_rgt=True, yn_facies=True)
 # p.generate()
 # showmatrix(p.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X',
-#            outfile='layers_2d_vp.png')
+#            outfile='output_python/layers_2d_vp.png')
 # showmatrix(p.image, colormap='binary', cperc=99, label1='Z', label2='X',
-#            outfile='layers_2d_image.png')
+#            outfile='output_python/layers_2d_image.png')
 # showmatrix(p.rgt, colormap='jet', legend=True, unit='RGT', label1='Z', label2='X',
-#            outfile='layers_2d_rgt.png')
+#            outfile='output_python/layers_2d_rgt.png')
 # showmatrix(p.facies, colormap='jet', legend=True, unit='Facies', label1='Z', label2='X',
-#            outfile='layers_2d_facies.png')
+#            outfile='output_python/layers_2d_facies.png')
 
 # # Gaussian anticlines and synclines along rotated axes
 # q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=0, seed=102, lwv=0.4, lwh=0.2,
@@ -35,11 +38,11 @@ from pymplot import showmatrix, showslice
 #              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0], yn_rgt=True)
 # q.generate()
 # showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-#           outfile='fold_3d_vp.png')
+#           outfile='output_python/fold_3d_vp.png')
 # showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-#           outfile='fold_3d_image.png')
+#           outfile='output_python/fold_3d_image.png')
 # showslice(q.rgt, colormap='jet', legend=True, unit='RGT', label1='Z', label2='X', label3='Y',
-#           outfile='fold_3d_rgt.png')
+#           outfile='output_python/fold_3d_rgt.png')
 
 # # ==================================================================
 # # Faults; the fault labels are displayed on top of the images
@@ -52,11 +55,11 @@ from pymplot import showmatrix, showslice
 #              noise_level=0.01, psf_sigma=[10.0, 1.0])
 # p.generate()
 # showmatrix(p.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X',
-#            outfile='fault_2d_vp.png')
+#            outfile='output_python/fault_2d_vp.png')
 # showmatrix(p.image, colormap='binary', cperc=99, label1='Z', label2='X',
-#            outfile='fault_2d_image.png')
+#            outfile='output_python/fault_2d_image.png')
 # showmatrix(p.fault, background=p.image, backcolormap='binary', backcperc=99, colormap='jet', alphas='0:0,0.5:1',
-#            label1='Z', label2='X', outfile='fault_2d_fault.png')
+#            label1='Z', label2='X', outfile='output_python/fault_2d_fault.png')
 
 # # Faults in 3D with prescribed dip, strike and rake
 # q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=5, seed=202, lwv=0.4, lwh=0.2,
@@ -66,11 +69,11 @@ from pymplot import showmatrix, showslice
 #              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 # q.generate()
 # showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-#           outfile='fault_3d_vp.png')
+#           outfile='output_python/fault_3d_vp.png')
 # showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-#           outfile='fault_3d_image.png')
+#           outfile='output_python/fault_3d_image.png')
 # showslice(q.fault, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
-#           colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='fault_3d_fault.png')
+#           colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='output_python/fault_3d_fault.png')
 
 # # Faults with strike varying along the fault (curved in map view)
 # q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=4, seed=203, lwv=0.4, lwh=0.2,
@@ -81,11 +84,11 @@ from pymplot import showmatrix, showslice
 #              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 # q.generate()
 # showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-#           outfile='fault_strike_3d_vp.png')
+#           outfile='output_python/fault_strike_3d_vp.png')
 # showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-#           outfile='fault_strike_3d_image.png')
+#           outfile='output_python/fault_strike_3d_image.png')
 # showslice(q.fault, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
-#           colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='fault_strike_3d_fault.png')
+#           colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='output_python/fault_strike_3d_fault.png')
 
 # # Faults with an elliptical slip patch: the displacement dies out toward the
 # # fault tips
@@ -98,12 +101,12 @@ from pymplot import showmatrix, showslice
 #              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 # q.generate()
 # showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-#           outfile='fault_vary_disp_3d_vp.png')
+#           outfile='output_python/fault_vary_disp_3d_vp.png')
 # showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-#           outfile='fault_vary_disp_3d_image.png')
+#           outfile='output_python/fault_vary_disp_3d_image.png')
 # showslice(q.fault_disp, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
 #           colormap='jet', alphas='0:0,0.5:1', legend=True, unit='Displacement', label1='Z', label2='X', label3='Y',
-#           outfile='fault_vary_disp_3d_disp.png')
+#           outfile='output_python/fault_vary_disp_3d_disp.png')
 
 # # Displacement decaying away from the faults, which creates drag folds and
 # # rollovers
@@ -116,12 +119,12 @@ from pymplot import showmatrix, showslice
 #              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 # q.generate()
 # showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-#           outfile='fault_decay_3d_vp.png')
+#           outfile='output_python/fault_decay_3d_vp.png')
 # showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-#           outfile='fault_decay_3d_image.png')
+#           outfile='output_python/fault_decay_3d_image.png')
 # showslice(q.fault_disp, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
 #           colormap='jet', alphas='0:0,0.5:1', legend=True, unit='Displacement', label1='Z', label2='X', label3='Y',
-#           outfile='fault_decay_3d_disp.png')
+#           outfile='output_python/fault_decay_3d_disp.png')
 
 # ==================================================================
 # Thrust faults with fault-bend and fault-propagation folds; the images are
@@ -135,11 +138,11 @@ p = rgm.rgm2(n1=151, n2=301, nl=30, nf=0, seed=251, lwv=0.4, lwh=0.1,
              yn_dip_independent=True, noise_level=0.0)
 p.generate()
 showmatrix(p.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X',
-           outfile='thrust_imbricate_2d_vp.png')
+           outfile='output_python/thrust_imbricate_2d_vp.png')
 showmatrix(p.image, colormap='binary', cperc=99, label1='Z', label2='X',
-           outfile='thrust_imbricate_2d_image.png')
+           outfile='output_python/thrust_imbricate_2d_image.png')
 showmatrix(p.fault_dip, background=p.image, backcolormap='binary', backcperc=99, colormap='jet', alphas='0:0,0.1:1',
-           label1='Z', label2='X', outfile='thrust_imbricate_2d_fault.png')
+           label1='Z', label2='X', outfile='output_python/thrust_imbricate_2d_fault.png')
 
 # Duplex: four thrusts that share a floor (decollement) and a roof
 p = rgm.rgm2(n1=151, n2=301, nl=30, nf=0, seed=212, lwv=0.4, lwh=0.1,
@@ -148,11 +151,11 @@ p = rgm.rgm2(n1=151, n2=301, nl=30, nf=0, seed=212, lwv=0.4, lwh=0.1,
              yn_dip_independent=True, noise_level=0.0)
 p.generate()
 showmatrix(p.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X',
-           outfile='thrust_duplex_2d_vp.png')
+           outfile='output_python/thrust_duplex_2d_vp.png')
 showmatrix(p.image, colormap='binary', cperc=99, label1='Z', label2='X',
-           outfile='thrust_duplex_2d_image.png')
+           outfile='output_python/thrust_duplex_2d_image.png')
 showmatrix(p.fault_dip, background=p.image, backcolormap='binary', backcperc=99, colormap='jet', alphas='0:0,0.5:1',
-           label1='Z', label2='X', outfile='thrust_duplex_2d_fault.png')
+           label1='Z', label2='X', outfile='output_python/thrust_duplex_2d_fault.png')
 
 # Pop-up: a forethrust and a backthrust that root together at depth
 p = rgm.rgm2(n1=151, n2=301, nl=30, nf=0, seed=213, lwv=0.4, lwh=0.1,
@@ -161,11 +164,11 @@ p = rgm.rgm2(n1=151, n2=301, nl=30, nf=0, seed=213, lwv=0.4, lwh=0.1,
              yn_dip_independent=True, noise_level=0.0)
 p.generate()
 showmatrix(p.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X',
-           outfile='thrust_popup_2d_vp.png')
+           outfile='output_python/thrust_popup_2d_vp.png')
 showmatrix(p.image, colormap='binary', cperc=99, label1='Z', label2='X',
-           outfile='thrust_popup_2d_image.png')
+           outfile='output_python/thrust_popup_2d_image.png')
 showmatrix(p.fault_dip, background=p.image, backcolormap='binary', backcperc=99, colormap='jet', alphas='0:0,0.5:1',
-           label1='Z', label2='X', outfile='thrust_popup_2d_fault.png')
+           label1='Z', label2='X', outfile='output_python/thrust_popup_2d_fault.png')
 
 # A blind thrust whose slip dies out along strike, so that the fold above the
 # fault tip plunges out; the ramp trace is curved in map view
@@ -176,11 +179,11 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=30, nf=0, seed=214, lwv=0.4, lwh=0.1,
              yn_dip_independent=True, noise_level=0.0)
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          outfile='thrust_blind_3d_vp.png')
+          outfile='output_python/thrust_blind_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          outfile='thrust_blind_3d_image.png')
+          outfile='output_python/thrust_blind_3d_image.png')
 showslice(q.fault, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
-          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='thrust_blind_3d_fault.png')
+          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='output_python/thrust_blind_3d_fault.png')
 
 # A duplex cut by two younger faults
 q = rgm.rgm3(n1=128, n2=160, n3=160, nl=30, nf=2, seed=215, lwv=0.4, lwh=0.1,
@@ -190,11 +193,11 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=30, nf=2, seed=215, lwv=0.4, lwh=0.1,
              yn_dip_independent=True, noise_level=0.0)
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          outfile='thrust_duplex_3d_vp.png')
+          outfile='output_python/thrust_duplex_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          outfile='thrust_duplex_3d_image.png')
+          outfile='output_python/thrust_duplex_3d_image.png')
 showslice(q.fault, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
-          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='thrust_duplex_3d_fault.png')
+          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='output_python/thrust_duplex_3d_fault.png')
 
 # ==================================================================
 # Unconformities
@@ -207,11 +210,11 @@ p = rgm.rgm2(n1=151, n2=301, nl=25, nf=3, seed=301, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0], yn_rgt=True)
 p.generate()
 showmatrix(p.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X',
-           outfile='unconf_2d_vp.png')
+           outfile='output_python/unconf_2d_vp.png')
 showmatrix(p.image, colormap='binary', cperc=99, label1='Z', label2='X',
-           outfile='unconf_2d_image.png')
+           outfile='output_python/unconf_2d_image.png')
 showmatrix(p.rgt, colormap='jet', legend=True, unit='RGT', label1='Z', label2='X',
-           outfile='unconf_2d_rgt.png')
+           outfile='output_python/unconf_2d_rgt.png')
 
 # Unconformity carved by meandering river channels; the depth slice cuts
 # through the channels
@@ -223,9 +226,9 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=302, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          slice1=38, outfile='meander_channel_3d_vp.png')
+          slice1=38, outfile='output_python/meander_channel_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          slice1=38, outfile='meander_channel_3d_image.png')
+          slice1=38, outfile='output_python/meander_channel_3d_image.png')
 
 # Unconformity carved by a meandering incised canyon
 q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=303, lwv=0.4, lwh=0.2,
@@ -236,9 +239,9 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=303, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          slice1=38, outfile='meander_canyon_3d_vp.png')
+          slice1=38, outfile='output_python/meander_canyon_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          slice1=38, outfile='meander_canyon_3d_image.png')
+          slice1=38, outfile='output_python/meander_canyon_3d_image.png')
 
 # Unconformity carved by a dendritic drainage network
 q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=304, lwv=0.4, lwh=0.2,
@@ -249,9 +252,9 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=304, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          slice1=30, outfile='drainage_channel_3d_vp.png')
+          slice1=30, outfile='output_python/drainage_channel_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          slice1=30, outfile='drainage_channel_3d_image.png')
+          slice1=30, outfile='output_python/drainage_channel_3d_image.png')
 
 # Unconformity carved by a dendritic drainage canyon system
 q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=305, lwv=0.4, lwh=0.2,
@@ -262,9 +265,9 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=305, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          slice1=46, outfile='drainage_canyon_3d_vp.png')
+          slice1=46, outfile='output_python/drainage_canyon_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          slice1=46, outfile='drainage_canyon_3d_image.png')
+          slice1=46, outfile='output_python/drainage_canyon_3d_image.png')
 
 # ==================================================================
 # Salt bodies; the salt mask is displayed on top of the image
@@ -277,11 +280,11 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=2, seed=401, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          outfile='salt_3d_vp.png')
+          outfile='output_python/salt_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          outfile='salt_3d_image.png')
+          outfile='output_python/salt_3d_image.png')
 showslice(q.salt, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
-          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='salt_3d_salt.png')
+          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='output_python/salt_3d_salt.png')
 
 # ==================================================================
 # Karst cave system: a connected network of tubes; the karst mask is
@@ -295,11 +298,11 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=3, seed=501, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          outfile='karst_3d_vp.png')
+          outfile='output_python/karst_3d_vp.png')
 showslice(q.image, colormap='binary', clip=2*q.image.std(), label1='Z', label2='X', label3='Y',
-          outfile='karst_3d_image.png')
+          outfile='output_python/karst_3d_image.png')
 showslice(q.karst, background=q.image, backcolormap='binary', backclip=2*q.image.std(),
-          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='karst_3d_karst.png')
+          colormap='jet', alphas='0:0,0.5:1', label1='Z', label2='X', label3='Y', outfile='output_python/karst_3d_karst.png')
 
 # ==================================================================
 # Elastic model: Vp, Vs, density, and the PP, PS, SP and SS images
@@ -312,16 +315,16 @@ q = rgm.rgm3(n1=128, n2=160, n3=160, nl=25, nf=3, seed=601, lwv=0.4, lwh=0.2,
              noise_level=0.01, psf_sigma=[10.0, 1.0, 1.0])
 q.generate()
 showslice(q.vp, colormap='jet', legend=True, unit='Vp (m/s)', label1='Z', label2='X', label3='Y',
-          outfile='elastic_3d_vp.png')
+          outfile='output_python/elastic_3d_vp.png')
 showslice(q.vs, colormap='jet', legend=True, unit='Vs (m/s)', label1='Z', label2='X', label3='Y',
-          outfile='elastic_3d_vs.png')
+          outfile='output_python/elastic_3d_vs.png')
 showslice(q.rho, colormap='jet', legend=True, unit='Density (kg/m$^3$)', label1='Z', label2='X', label3='Y',
-          outfile='elastic_3d_rho.png')
+          outfile='output_python/elastic_3d_rho.png')
 showslice(q.image_pp, colormap='binary', clip=2*q.image_pp.std(), label1='Z', label2='X', label3='Y',
-          outfile='elastic_3d_image_pp.png')
+          outfile='output_python/elastic_3d_image_pp.png')
 showslice(q.image_ps, colormap='binary', clip=2*q.image_ps.std(), label1='Z', label2='X', label3='Y',
-          outfile='elastic_3d_image_ps.png')
+          outfile='output_python/elastic_3d_image_ps.png')
 showslice(q.image_sp, colormap='binary', clip=2*q.image_sp.std(), label1='Z', label2='X', label3='Y',
-          outfile='elastic_3d_image_sp.png')
+          outfile='output_python/elastic_3d_image_sp.png')
 showslice(q.image_ss, colormap='binary', clip=2*q.image_ss.std(), label1='Z', label2='X', label3='Y',
-          outfile='elastic_3d_image_ss.png')
+          outfile='output_python/elastic_3d_image_ss.png')

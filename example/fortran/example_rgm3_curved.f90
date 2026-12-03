@@ -7,6 +7,9 @@ program test
 
     implicit none
 
+    ! All the outputs are written into the folder output_rgm3_curved
+    call make_directory('./output_rgm3_curved')
+
     ! ==================================================================
     ! Strike-varying faults with spatially varying (diminishing) displacement
 
@@ -45,23 +48,23 @@ program test
         p%yn_rgt = .true.
         p%yn_disp_decay = .false.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_vstrike_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_vstrike_1.bin')
-        call output_array(p%image, './example_3d_image_vstrike_1.bin')
-        call output_array(p%fault, './example_3d_fault_vstrike_1.bin')
-        call output_array(p%fault_disp, './example_3d_fdisp_vstrike_1.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_vstrike_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_vstrike_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_vstrike_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_vstrike_1.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_vstrike_1.bin')
+        call output_array(p%fault_disp, './output_rgm3_curved/example_3d_fdisp_vstrike_1.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_vstrike_1.bin')
 
 
         p%yn_vary_disp = .true.
         p%yn_disp_decay = .false.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_vdisp_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_vdisp_1.bin')
-        call output_array(p%image, './example_3d_image_vdisp_1.bin')
-        call output_array(p%fault, './example_3d_fault_vdisp_1.bin')
-        call output_array(p%fault_disp, './example_3d_fdisp_vdisp_1.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_vdisp_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_vdisp_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_vdisp_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_vdisp_1.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_vdisp_1.bin')
+        call output_array(p%fault_disp, './output_rgm3_curved/example_3d_fdisp_vdisp_1.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_vdisp_1.bin')
 
 
         ! Additionally decay the displacement away from the faults along the
@@ -72,12 +75,12 @@ program test
         p%yn_disp_decay = .true.
         p%disp_decay_width = [0.3, 0.5]
         call p%generate
-        call output_array(p%vp, './example_3d_vp_decay_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_decay_1.bin')
-        call output_array(p%image, './example_3d_image_decay_1.bin')
-        call output_array(p%fault, './example_3d_fault_decay_1.bin')
-        call output_array(p%fault_disp, './example_3d_fdisp_decay_1.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_decay_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_decay_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_decay_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_decay_1.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_decay_1.bin')
+        call output_array(p%fault_disp, './output_rgm3_curved/example_3d_fdisp_decay_1.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_decay_1.bin')
 
     end block
 
@@ -112,9 +115,9 @@ program test
         p%thrust_delta_strike = [10.0, 15.0]
         p%seed = 214
         call p%generate
-        call output_array(p%vp, './example_3d_vp_thrust_blind.bin')
-        call output_array(p%image, './example_3d_image_thrust_blind.bin')
-        call output_array(p%fault, './example_3d_fault_thrust_blind.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_thrust_blind.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_thrust_blind.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_thrust_blind.bin')
 
         ! A duplex of three thrusts, cut by two younger faults
         p%nf = 2
@@ -129,10 +132,10 @@ program test
         p%thrust_delta_strike = [0.0, 0.0]
         p%seed = 215
         call p%generate
-        call output_array(p%vp, './example_3d_vp_thrust_duplex.bin')
-        call output_array(p%image, './example_3d_image_thrust_duplex.bin')
-        call output_array(p%fault, './example_3d_fault_thrust_duplex.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_thrust_duplex.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_thrust_duplex.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_thrust_duplex.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_thrust_duplex.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_thrust_duplex.bin')
 
     end block
 
@@ -171,9 +174,9 @@ program test
         p%yn_rgt = .true.
         call p%generate
 
-        call output_array(p%vp, './example_3d_vp_strikeslip_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_strikeslip_1.bin')
-        call output_array(p%image, './example_3d_image_strikeslip_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_strikeslip_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_strikeslip_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_strikeslip_1.bin')
 
     end block
 
@@ -225,8 +228,8 @@ program test
             end do
         end do
 
-        call output_array(ctime, './ctime3.bin', transp=.true.)
-        call output_array(ctime, './ctime3.txt', transp=.true., ascii=.true.)
+        call output_array(ctime, './output_rgm3_curved/ctime3.bin', transp=.true.)
+        call output_array(ctime, './output_rgm3_curved/ctime3.txt', transp=.true., ascii=.true.)
 
     end block
 
@@ -261,14 +264,14 @@ program test
         p%psf_sigma = [10.0, 1.0, 1.0]
         p%seed = 1234567
         call p%generate
-        call output_array(p%image, './example_3d_image_type_1.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_type_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_type_1.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_type_1.bin')
 
         p%delta_dip = [30.0, 40.0]
         p%seed = 1234567
         call p%generate
-        call output_array(p%image, './example_3d_image_type_2.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_type_2.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_type_2.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_type_2.bin')
 
     end block
 
@@ -299,9 +302,9 @@ program test
         p%seed = 123
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unfaulted_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_unfaulted_1.bin')
-        call output_array(p%image, './example_3d_image_unfaulted_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unfaulted_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unfaulted_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unfaulted_1.bin')
 
     end block
 
@@ -332,9 +335,9 @@ program test
         p%seed = 456
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unfaulted_2.bin')
-        call output_array(p%rgt, './example_3d_rgt_unfaulted_2.bin')
-        call output_array(p%image, './example_3d_image_unfaulted_2.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unfaulted_2.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unfaulted_2.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unfaulted_2.bin')
 
     end block
 
@@ -362,9 +365,9 @@ program test
         p%seed = 888
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unfaulted_3.bin')
-        call output_array(p%rgt, './example_3d_rgt_unfaulted_3.bin')
-        call output_array(p%image, './example_3d_image_unfaulted_3.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unfaulted_3.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unfaulted_3.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unfaulted_3.bin')
 
     end block
 
@@ -395,9 +398,9 @@ program test
         p%seed = 789
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unfaulted_4.bin')
-        call output_array(p%rgt, './example_3d_rgt_unfaulted_4.bin')
-        call output_array(p%image, './example_3d_image_unfaulted_4.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unfaulted_4.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unfaulted_4.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unfaulted_4.bin')
 
     end block
 
@@ -430,12 +433,12 @@ program test
         p%seed = 123
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_faulted_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_faulted_1.bin')
-        call output_array(p%image, './example_3d_image_faulted_1.bin')
-        call output_array(p%fault, './example_3d_fault_1.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_1.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_faulted_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_faulted_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_faulted_1.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_1.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_1.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_1.bin')
 
     end block
 
@@ -470,12 +473,12 @@ program test
         p%seed = 456
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_faulted_2.bin')
-        call output_array(p%rgt, './example_3d_rgt_faulted_2.bin')
-        call output_array(p%image, './example_3d_image_faulted_2.bin')
-        call output_array(p%fault, './example_3d_fault_2.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_2.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_2.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_faulted_2.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_faulted_2.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_faulted_2.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_2.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_2.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_2.bin')
 
     end block
 
@@ -505,12 +508,12 @@ program test
         p%seed = 888
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_faulted_3.bin')
-        call output_array(p%rgt, './example_3d_rgt_faulted_3.bin')
-        call output_array(p%image, './example_3d_image_faulted_3.bin')
-        call output_array(p%fault, './example_3d_fault_3.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_3.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_3.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_faulted_3.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_faulted_3.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_faulted_3.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_3.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_3.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_3.bin')
 
     end block
 
@@ -542,12 +545,12 @@ program test
         p%seed = 789
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_faulted_4.bin')
-        call output_array(p%rgt, './example_3d_rgt_faulted_4.bin')
-        call output_array(p%image, './example_3d_image_faulted_4.bin')
-        call output_array(p%fault, './example_3d_fault_4.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_4.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_4.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_faulted_4.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_faulted_4.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_faulted_4.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_4.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_4.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_4.bin')
 
     end block
 
@@ -581,9 +584,9 @@ program test
         p%salt_radius = [15.0, 40.0]
         p%salt_top_z = [0.4, 0.6]
         call p%generate
-        call output_array(p%vp, './example_3d_vp_salt_1.bin')
-        call output_array(p%image, './example_3d_image_salt_1.bin')
-        call output_array(p%salt, './example_3d_salt_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_salt_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_salt_1.bin')
+        call output_array(p%salt, './output_rgm3_curved/example_3d_salt_1.bin')
 
     end block
 
@@ -618,9 +621,9 @@ program test
         p%salt_top_z = [0.4, 0.6]
         p%salt_radius_variation = 0.9
         call p%generate
-        call output_array(p%vp, './example_3d_vp_salt_2.bin')
-        call output_array(p%image, './example_3d_image_salt_2.bin')
-        call output_array(p%salt, './example_3d_salt_2.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_salt_2.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_salt_2.bin')
+        call output_array(p%salt, './output_rgm3_curved/example_3d_salt_2.bin')
 
     end block
 
@@ -655,9 +658,9 @@ program test
         p%salt_top_height = 30
         p%salt_path_variation = 20
         call p%generate
-        call output_array(p%vp, './example_3d_vp_salt_3.bin')
-        call output_array(p%image, './example_3d_image_salt_3.bin')
-        call output_array(p%salt, './example_3d_salt_3.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_salt_3.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_salt_3.bin')
+        call output_array(p%salt, './output_rgm3_curved/example_3d_salt_3.bin')
 
     end block
 
@@ -693,9 +696,9 @@ program test
         p%salt_top_z = [0.4, 0.7]
         p%salt_top_height = 20
         call p%generate
-        call output_array(p%vp, './example_3d_vp_salt_4.bin')
-        call output_array(p%image, './example_3d_image_salt_4.bin')
-        call output_array(p%salt, './example_3d_salt_4.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_salt_4.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_salt_4.bin')
+        call output_array(p%salt, './output_rgm3_curved/example_3d_salt_4.bin')
 
     end block
 
@@ -738,13 +741,13 @@ program test
         p%salt_path_variation = 20
         p%yn_facies = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unconf_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_unconf_1.bin')
-        call output_array(p%image, './example_3d_image_unconf_1.bin')
-        call output_array(p%fault, './example_3d_fault_unconf_1.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_unconf_1.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_unconf_1.bin')
-        call output_array(p%facies, './example_3d_fstrike_facies_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unconf_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unconf_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unconf_1.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_unconf_1.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_unconf_1.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_unconf_1.bin')
+        call output_array(p%facies, './output_rgm3_curved/example_3d_fstrike_facies_1.bin')
 
     end block
 
@@ -783,12 +786,12 @@ program test
         p%unconf_smooth = 20
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unconf_2.bin')
-        call output_array(p%rgt, './example_3d_rgt_unconf_2.bin')
-        call output_array(p%image, './example_3d_image_unconf_2.bin')
-        call output_array(p%fault, './example_3d_fault_unconf_2.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_unconf_2.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_unconf_2.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unconf_2.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unconf_2.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unconf_2.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_unconf_2.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_unconf_2.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_unconf_2.bin')
 
     end block
 
@@ -822,12 +825,12 @@ program test
         p%unconf_smooth = 30
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unconf_3.bin')
-        call output_array(p%rgt, './example_3d_rgt_unconf_3.bin')
-        call output_array(p%image, './example_3d_image_unconf_3.bin')
-        call output_array(p%fault, './example_3d_fault_unconf_3.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_unconf_3.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_unconf_3.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unconf_3.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unconf_3.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unconf_3.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_unconf_3.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_unconf_3.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_unconf_3.bin')
 
     end block
 
@@ -863,12 +866,12 @@ program test
         p%unconf_z = [0.1, 0.5]
         p%unconf_smooth = 0
         call p%generate
-        call output_array(p%vp, './example_3d_vp_unconf_4.bin')
-        call output_array(p%rgt, './example_3d_rgt_unconf_4.bin')
-        call output_array(p%image, './example_3d_image_unconf_4.bin')
-        call output_array(p%fault, './example_3d_fault_unconf_4.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_unconf_4.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_unconf_4.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_unconf_4.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_unconf_4.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_unconf_4.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_unconf_4.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_unconf_4.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_unconf_4.bin')
 
     end block
 
@@ -950,8 +953,8 @@ program test
 
             call p%generate
 
-            call output_array(p%image, './batch_image_'//num2str(i)//'.bin')
-            call output_array(p%fault, './batch_fault_'//num2str(i)//'.bin')
+            call output_array(p%image, './output_rgm3_curved/batch_image_'//num2str(i)//'.bin')
+            call output_array(p%fault, './output_rgm3_curved/batch_fault_'//num2str(i)//'.bin')
 
             print *, i
 
@@ -991,12 +994,12 @@ program test
         p%seed = 123
         p%yn_rgt = .true.
         call p%generate
-        call output_array(p%vp, './example_3d_vp_vstrike_1.bin')
-        call output_array(p%rgt, './example_3d_rgt_vstrike_1.bin')
-        call output_array(p%image, './example_3d_image_vstrike_1.bin')
-        call output_array(p%fault, './example_3d_fault_vstrike_1.bin')
-        call output_array(p%fault_dip, './example_3d_fdip_vstrike_1.bin')
-        call output_array(p%fault_strike, './example_3d_fstrike_vstrike_1.bin')
+        call output_array(p%vp, './output_rgm3_curved/example_3d_vp_vstrike_1.bin')
+        call output_array(p%rgt, './output_rgm3_curved/example_3d_rgt_vstrike_1.bin')
+        call output_array(p%image, './output_rgm3_curved/example_3d_image_vstrike_1.bin')
+        call output_array(p%fault, './output_rgm3_curved/example_3d_fault_vstrike_1.bin')
+        call output_array(p%fault_dip, './output_rgm3_curved/example_3d_fdip_vstrike_1.bin')
+        call output_array(p%fault_strike, './output_rgm3_curved/example_3d_fstrike_vstrike_1.bin')
 
     end block
 

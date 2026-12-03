@@ -1,4 +1,8 @@
 
+# The inputs and the figures are in the folder output_rgm2_curved, except those
+# of the 3D timing test and the 3D batch of labeled data, in output_rgm3_curved
+Dir.chdir('output_rgm2_curved')
+
 # =============================================================================
 # Types of unconformities
 
@@ -30,11 +34,11 @@ end
 
 system "x_showgraph -in=ctime2.bin -n1=20,20,20,20,20,20,20,20,20,20 -label1='Number of Faults' -tick1d=5 -o1=1 -mtick1=4 -linewidth=2,2,2,2,2,2,2,2,2,2,2,2 -label2='CPU Wallclock Time (s)' -size1=4 -size2=5 -x1end=30 -x2beg=-0.01 -tick2beg=-0.05 -tick2d=0.05 -x2end=0.2 -mtick2=4 -plotlabel='$N = 50$':'$N = 100$':'$N = 150$':'$N = 200$':'$N = 250$':'$N = 300$':'$N = 350$':'$N = 400$':'$N = 450$':'$N = 500$' -out=ctime2.pdf "
 
-system "x_showgraph -in=ctime3.bin -n1=20,20,20,20,20,20,20,20,20,20 -label1='Number of Faults' -tick1d=5 -o1=1 -mtick1=4 -linewidth=2,2,2,2,2,2,2,2,2,2,2,2 -label2='CPU Wallclock Time (s)' -size1=4 -size2=5 -x1end=30 -x2beg=-4 -tick2beg=-25 -tick2d=25 -x2end=150 -mtick2=4 -plotlabel='$N = 50$':'$N = 100$':'$N = 150$':'$N = 200$':'$N = 250$':'$N = 300$':'$N = 350$':'$N = 400$':'$N = 450$':'$N = 500$' -out=ctime3.pdf "
+system "x_showgraph -in=../output_rgm3_curved/ctime3.bin -n1=20,20,20,20,20,20,20,20,20,20 -label1='Number of Faults' -tick1d=5 -o1=1 -mtick1=4 -linewidth=2,2,2,2,2,2,2,2,2,2,2,2 -label2='CPU Wallclock Time (s)' -size1=4 -size2=5 -x1end=30 -x2beg=-4 -tick2beg=-25 -tick2d=25 -x2end=150 -mtick2=4 -plotlabel='$N = 50$':'$N = 100$':'$N = 150$':'$N = 200$':'$N = 250$':'$N = 300$':'$N = 350$':'$N = 400$':'$N = 450$':'$N = 500$' -out=../output_rgm3_curved/ctime3.pdf "
 
 system "x_showmatrix -o2=50 -d2=50 -tick2d=50 -o1=1 -tick1d=1 -in=ctime2.bin -n1=20 -size1=4 -size2=5 -label1='Number of Faults' -label2='Number of Grid Points Per Dimension' -ctruncend=0.9 -legend=y -unit='CPU Wallclock Time (s)' -ld=0.03 -lmtick=2 -lloc=bottom -out=ctime2_image.pdf &"
 
-system "x_showmatrix -o2=50 -d2=50 -tick2d=50 -o1=1 -tick1d=1 -in=ctime3.bin -n1=20 -size1=4 -size2=5 -label1='Number of Faults' -label2='Number of Grid Points Per Dimension' -ctruncend=0.9 -legend=y -unit='CPU Wallclock Time (s)' -lloc=bottom -ld=25 -lmtick=4  -out=ctime3_image.pdf &"
+system "x_showmatrix -o2=50 -d2=50 -tick2d=50 -o1=1 -tick1d=1 -in=../output_rgm3_curved/ctime3.bin -n1=20 -size1=4 -size2=5 -label1='Number of Faults' -label2='Number of Grid Points Per Dimension' -ctruncend=0.9 -legend=y -unit='CPU Wallclock Time (s)' -lloc=bottom -ld=25 -lmtick=4  -out=../output_rgm3_curved/ctime3_image.pdf &"
 
 
 # =============================================================================
@@ -104,8 +108,8 @@ end
 
 for i in 1..16
 
-    system "x_showslice -in=batch_fault_#{i}.bin -background=batch_image_#{i}.bin -n1=128 -n2=128 -render=3d -slice1=100 -slice2=100 -slice3=100  -color=jet -backcolor=binary -backclip=0.075 -alpha=0:0,0.1:1 -ctruncend=0.9 -out=batch_#{i}.png; \
-        x_trim batch_#{i}.png &"
+    system "x_showslice -in=../output_rgm3_curved/batch_fault_#{i}.bin -background=../output_rgm3_curved/batch_image_#{i}.bin -n1=128 -n2=128 -render=3d -slice1=100 -slice2=100 -slice3=100  -color=jet -backcolor=binary -backclip=0.075 -alpha=0:0,0.1:1 -ctruncend=0.9 -out=../output_rgm3_curved/batch_#{i}.png; \
+        x_trim ../output_rgm3_curved/batch_#{i}.png &"
 
 end
 

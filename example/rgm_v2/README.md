@@ -24,7 +24,7 @@ rgm_v2/
 ## Reproducing everything
 
 ```bash
-cd doc/rgm_v2/scripts
+cd example/rgm_v2/scripts
 bash run.sh            # data + figures
 bash run.sh data       # only the Fortran stage, writes ../tmp
 bash run.sh figures    # only the Python stage, writes ../fig_*.png
@@ -49,7 +49,7 @@ Each figure script is standalone. Run it from `scripts/` after the generator
 that produces its input has run:
 
 ```bash
-cd doc/rgm_v2/scripts
+cd example/rgm_v2/scripts
 python3 fig_karst_pairs.py     # -> ../fig_karst_3d.png, ../fig_karst_2d.png
 ```
 
