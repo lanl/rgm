@@ -7,9 +7,14 @@
 #
 import numpy as np
 import pyvista as pv
+from matplotlib import font_manager
 
 pv.OFF_SCREEN = True
 pv.global_theme.font.family = 'arial'
+
+# The Arial font file for the titles (the built-in 'arial' of VTK is a
+# different font)
+arial = font_manager.findfont(font_manager.FontProperties(family='Arial'))
 
 ny, nx = 201, 251
 cases = [('topo_meander_channel_201x251.bin', '(a) Meandering channels'),
@@ -36,7 +41,7 @@ for i, (fname, title) in enumerate(cases):
     p.add_mesh(grid, scalars='depth', cmap='gist_earth_r',
                smooth_shading=True, show_scalar_bar=False,
                specular=0.3, diffuse=0.9, ambient=0.25)
-    p.add_text(title, font_size=14, color='black', position='upper_left')
+    p.add_text(title, font_size=14, color='black', position='upper_left', font_file=arial)
     p.camera_position = 'iso'
     p.camera.elevation = 8
     p.camera.azimuth = 8
