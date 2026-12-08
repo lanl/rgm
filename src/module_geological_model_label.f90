@@ -374,7 +374,10 @@ contains
     !> chain, its dip in (0, pi) (below pi/2 the fault dips toward -x2), and
     !> its displacement disp. Consecutive points of a chain (same ch) farther
     !> apart than 2.5 grid points are not connected: a younger fault cut the
-    !> chain there.
+    !> chain there. The dip of a segment is that of the chord of its connected
+    !> run from about 1.5 grid points before it to 1.5 grid points after it,
+    !> so that a step of a fraction of a grid point between two close points
+    !> does not tilt the label.
     !
     subroutine chain_rasterize_2d(x, z, disp, id, ch, fwidth, f, fdip, fdisp)
 
@@ -384,8 +387,8 @@ contains
         real, dimension(:, :), intent(inout) :: f, fdip, fdisp
 
         real, allocatable, dimension(:, :) :: best
-        integer :: n1, n2, i, j, l, i0, i1, j0, j1
-        real :: r, dx, dz, len2, a, d, gx, gz
+        integer :: n1, n2, i, j, l, i0, i1, j0, j1, lb, la
+        real :: r, dx, dz, len2, a, d, gx, gz, dip
 
         n1 = size(f, 1)
         n2 = size(f, 2)
@@ -402,6 +405,29 @@ contains
             if (len2 > 2.5**2 .or. len2 <= 0) then
                 cycle
             end if
+            lb = l
+            do while (lb > 1)
+                if (ch(lb - 1) /= ch(l)) then
+                    exit
+                end if
+                if ((x(lb) - x(lb - 1))**2 + (z(lb) - z(lb - 1))**2 > 2.5**2 &
+                        .or. (x(l) - x(lb - 1))**2 + (z(l) - z(lb - 1))**2 > 1.5**2) then
+                    exit
+                end if
+                lb = lb - 1
+            end do
+            la = l + 1
+            do while (la < size(x))
+                if (ch(la + 1) /= ch(l)) then
+                    exit
+                end if
+                if ((x(la + 1) - x(la))**2 + (z(la + 1) - z(la))**2 > 2.5**2 &
+                        .or. (x(la + 1) - x(l + 1))**2 + (z(la + 1) - z(l + 1))**2 > 1.5**2) then
+                    exit
+                end if
+                la = la + 1
+            end do
+            dip = modulo(atan2(-(z(la) - z(lb)), x(la) - x(lb)), real(const_pi))
             j0 = max(floor(min(x(l), x(l + 1)) - r), 0) + 1
             j1 = min(ceiling(max(x(l), x(l + 1)) + r), n2 - 1) + 1
             i0 = max(floor(min(z(l), z(l + 1)) - r), 0) + 1
@@ -415,7 +441,7 @@ contains
                     if (d < best(i, j)) then
                         best(i, j) = d
                         f(i, j) = id(l)
-                        fdip(i, j) = modulo(atan2(-dz, dx), real(const_pi))
+                        fdip(i, j) = dip
                         fdisp(i, j) = (1.0 - a)*disp(l) + a*disp(l + 1)
                     end if
                 end do
@@ -712,6 +738,9 @@ contains
     !> valid (v) where the fault is visible. A quad of four valid points is
     !> split into two triangles, unless a younger fault cut it: an edge along a
     !> section longer than 4*mdu, or between the sections longer than 3*mds.
+    !> The strike and dip of both triangles are those of the quad, from chords
+    !> over up to three spacings along the sections and across them, so that a
+    !> step of a fraction of a grid point at one point does not tilt the label.
     !
     subroutine mesh_rasterize_3d(x2, x3, z, disp, v, moff, mns, mnu, mid, mdu, mds, mrake, mside, fwidth, &
             f, fdip, fstrike, frake, fdisp)
@@ -724,8 +753,9 @@ contains
         real, dimension(:, :, :), intent(inout) :: f, fdip, fstrike, frake, fdisp
 
         real, allocatable, dimension(:, :, :) :: best
-        integer :: n1, n2, n3, mm, is, iu, a, b, c, d
+        integer :: n1, n2, n3, mm, is, iu, a, b, c, d, lu, hu, ls, hs
         real :: r
+        real, dimension(1:3) :: tu, ts, qn
 
         n1 = size(f, 1)
         n2 = size(f, 2)
@@ -747,8 +777,35 @@ contains
                             .or. edge(b, d) > 3.0*mds(mm)) then
                         cycle
                     end if
-                    call triangle(a, b, d, mid(mm), mrake(mm), mside(mm))
-                    call triangle(a, d, c, mid(mm), mrake(mm), mside(mm))
+                    lu = 0
+                    if (iu > 1) then
+                        if (joined(a - 1, a, 4.0*mdu(mm)) .and. joined(c - 1, c, 4.0*mdu(mm))) then
+                            lu = -1
+                        end if
+                    end if
+                    hu = 1
+                    if (iu + 2 <= mnu(mm)) then
+                        if (joined(b, b + 1, 4.0*mdu(mm)) .and. joined(d, d + 1, 4.0*mdu(mm))) then
+                            hu = 2
+                        end if
+                    end if
+                    ls = 0
+                    if (is > 1) then
+                        if (joined(a - mnu(mm), a, 3.0*mds(mm)) .and. joined(b - mnu(mm), b, 3.0*mds(mm))) then
+                            ls = -mnu(mm)
+                        end if
+                    end if
+                    hs = mnu(mm)
+                    if (is + 2 <= mns(mm)) then
+                        if (joined(c, c + mnu(mm), 3.0*mds(mm)) .and. joined(d, d + mnu(mm), 3.0*mds(mm))) then
+                            hs = 2*mnu(mm)
+                        end if
+                    end if
+                    tu = point(a + hu) + point(c + hu) - point(a + lu) - point(c + lu)
+                    ts = point(a + hs) + point(b + hs) - point(a + ls) - point(b + ls)
+                    qn = [tu(2)*ts(3) - tu(3)*ts(2), tu(3)*ts(1) - tu(1)*ts(3), tu(1)*ts(2) - tu(2)*ts(1)]
+                    call triangle(a, b, d, mid(mm), mrake(mm), mside(mm), qn)
+                    call triangle(a, d, c, mid(mm), mrake(mm), mside(mm), qn)
                 end do
             end do
         end do
@@ -765,14 +822,44 @@ contains
         end function edge
 
         !
+        !> Points i and j are valid and not more than emax apart
+        !
+        pure function joined(i, j, emax) result(yn)
+
+            integer, intent(in) :: i, j
+            real, intent(in) :: emax
+            logical :: yn
+
+            yn = v(i) .and. v(j)
+            if (yn) then
+                yn = edge(i, j) <= emax
+            end if
+
+        end function joined
+
+        !
+        !> Point i as (z, x2, x3)
+        !
+        pure function point(i) result(pt)
+
+            integer, intent(in) :: i
+            real, dimension(1:3) :: pt
+
+            pt = [z(i), x2(i), x3(i)]
+
+        end function point
+
+        !
         !> Rasterize the triangle of the points ia, ib, ic: for each grid point
         !> near it, the closest point on the triangle (by the regions of its
-        !> barycentric coordinates)
+        !> barycentric coordinates). The strike and dip are those of the
+        !> normal qn along (x1, x2, x3).
         !
-        subroutine triangle(ia, ib, ic, id, rake, side)
+        subroutine triangle(ia, ib, ic, id, rake, side, qn)
 
             integer, intent(in) :: ia, ib, ic, id
             real, intent(in) :: rake, side
+            real, dimension(1:3), intent(in) :: qn
 
             real, dimension(1:3) :: pa, pb, pc, ab, ac, ap, bp, cp, q, nrm
             real :: d1, d2, d3, d4, d5, d6, va, vb, vc, wa, wb, wc, den, dd, strike, dipl
@@ -787,7 +874,11 @@ contains
             if (sum(nrm**2) <= 1.0e-12) then
                 return
             end if
-            call normal_strike_dip(nrm(1), nrm(2), nrm(3), strike, dipl)
+            if (sum(qn**2) > 1.0e-12) then
+                call normal_strike_dip(qn(1), qn(2), qn(3), strike, dipl)
+            else
+                call normal_strike_dip(nrm(1), nrm(2), nrm(3), strike, dipl)
+            end if
 
             i0 = max(floor(min(pa(1), pb(1), pc(1)) - r), 0) + 1
             i1 = min(ceiling(max(pa(1), pb(1), pc(1)) + r), n1 - 1) + 1

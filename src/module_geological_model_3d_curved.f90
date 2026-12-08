@@ -141,7 +141,7 @@ module geological_model_3d_curved
         real, allocatable, dimension(:, :, :) :: psf
         logical :: custom_psf = .false.
         real :: facies_threshold = 0.0
-        character(len=12) :: noise_type = 'normal'
+        character(len=12) :: noise_type = 'migration'
         logical :: yn_conv_noise = .false.
         !> Image options and migration noise, as in rgm2_curved
         logical :: yn_dip_independent = .false.
@@ -151,7 +151,7 @@ module geological_model_3d_curved
         real :: illum_smooth = 30.0
         real, dimension(1:2) :: jitter_shift = [0.0, 0.0]
         real :: jitter_gain = 0.0
-        real :: noise_migration_gain = 2.0
+        real :: noise_migration_gain = 0.0
         logical :: yn_regular_fault = .false.
         logical :: yn_group_faults = .false.
         real, allocatable, dimension(:) :: wave_filt_freqs, wave_filt_amps
@@ -240,6 +240,10 @@ module geological_model_3d_curved
         real, dimension(1:2) :: thrust_trishear = [40.0, 100.0]
         real :: thrust_roof = 0.0
         real, dimension(1:2) :: thrust_roof_z = [0.3, 0.6]
+        !> Range of the distance between the ramps of consecutive forethrusts,
+        !> relative to the model size along the transport direction; [0, 0]:
+        !> automatic
+        real, dimension(1:2) :: thrust_spacing = [0.0, 0.0]
         real :: thrust_back = 0.0
         character(len=12) :: thrust_sequence = 'forward'
         !> Range of the transport azimuth of the thrusts (degrees, from x2 toward
@@ -1049,7 +1053,8 @@ contains
             nlat = abs(this%n2*cos(psi)) + abs(this%n3*sin(psi))
             th = thrust_system(this%nthrust, this%n1, nlat, this%seed, this%thrust_dip, this%thrust_disp, &
                 this%thrust_z, this%thrust_tip_z, this%thrust_bend, this%thrust_widen, this%thrust_ps, &
-                this%thrust_trishear, this%thrust_roof, this%thrust_roof_z, this%thrust_back, this%thrust_sequence)
+                this%thrust_trishear, this%thrust_roof, this%thrust_roof_z, this%thrust_back, this%thrust_sequence, &
+                this%thrust_spacing)
             do i = 1, this%nthrust
                 th(i)%azimuth = psi + merge(0.0, real(const_pi), th(i)%sense > 0)
                 th(i)%dstrike = rand(range=this%thrust_delta_strike, seed=safe_seed(int(this%seed, 8)*229 + i))*const_deg2rad
@@ -1451,9 +1456,10 @@ contains
         ! Add thrust faults and flower-like branched fault systems (flowers),
         ! which are older than the faults. With flowers or meshes, the thrusts
         ! are carried as meshes too, in place of the labels that
-        ! thrust_apply_3d marks
+        ! thrust_apply_3d marks; so are several thrusts, since a younger
+        ! thrust folds the older ones
         if (this%nthrust > 0) then
-            if (this%nflower > 0 .or. yn_mesh) then
+            if (this%nflower > 0 .or. yn_mesh .or. this%nthrust > 1) then
                 call thrust_apply_3d(th, ne1, fwidth, nf, w, t, m, f, fdip, fstrike, frake, fdisp, this%yn_facies, pm)
                 f = 0.0
                 fdip = 0.0
@@ -1469,11 +1475,11 @@ contains
                 this%flower_dip, this%flower_z, this%flower_nbranch, this%flower_branch_dip, this%flower_delta_dip, &
                 this%flower_disp, this%flower_master_disp, this%flower_spacing, this%flower_decay_width, this%flower_type, &
                 this%flower_strike, this%flower_delta_strike, this%flower_radius)
-            call flower_apply_3d(fw, nf + this%nthrust, 0.1*this%n1, w, t, m, pm, this%yn_facies)
-            ! The labels of the thrusts and the flowers, before rigid faults
-            if (.not. yn_mesh) then
-                call mesh_label_3d(pm, fwidth, f, fdip, fstrike, frake, fdisp)
-            end if
+            call flower_apply_3d(fw, nf + this%nthrust, w, t, m, pm, this%yn_facies)
+        end if
+        ! The labels of the thrusts and the flowers, before rigid faults
+        if ((this%nflower > 0 .or. this%nthrust > 1) .and. .not. yn_mesh) then
+            call mesh_label_3d(pm, fwidth, f, fdip, fstrike, frake, fdisp)
         end if
 
         if (nf >= 1) then

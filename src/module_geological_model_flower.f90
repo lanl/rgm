@@ -27,14 +27,16 @@
 ! Followed downward, each branch ends where it meets the master fault or the
 ! first branch of the other set (its bottom is chopped out there). The master
 ! fault bends into the first branch of one set at the split point. Each fault
-! shifts its hanging wall along its dip, as the faults of rgm2_curved do; the
-! displacement decays away from the fault, so the blocks tilt toward the
-! faults, and fades to zero toward the start of a branch. Normal faults make
-! a negative flower (a sag), reverse faults a positive flower (a pop-up). In a
-! 3D model, a flower is this section across the strike, carried along the
-! trace of the master fault in map view. The faults are carried as chains of
-! points (meshes in 3D) that move with the rocks, and the labels are marked
-! from them at the end, so that they keep their width.
+! shifts its hanging wall along the fault; the displacement decays away from
+! the fault, so the blocks tilt toward the faults. A branch shifts only the
+! block between itself and the fault that it starts on, and its offset
+! reaches its start. Normal faults make a negative flower (a sag), reverse
+! faults a positive flower (a pop-up). In a 3D model, a flower is this
+! section across the strike, carried along the trace of the master fault in
+! map view, and the displacement of a branch can fall to zero along strike.
+! The faults are carried as chains of points (meshes in 3D) that move with
+! the rocks, and the labels are marked from them at the end, so that they
+! keep their width.
 !
 module geological_model_flower
 
@@ -54,10 +56,12 @@ module geological_model_flower
     !> parent), its displacement (positive for a normal fault), the width of
     !> the decay of the displacement away from the fault (0: no decay) and the
     !> side of its hanging wall (+1: toward +x2); the master fault starts
-    !> below the model
+    !> below the model. bound is the fault on the hanging-wall side of a
+    !> branch that closes its block at its start (0: none)
     !
     type flower_fault
         real :: zroot = 0.0, disp = 0.0, decay = 0.0, hside = 0.0
+        integer :: bound = 0
         logical :: master = .false.
         real, allocatable, dimension(:) :: x
     end type flower_fault
@@ -94,17 +98,23 @@ module geological_model_flower
     !> from x3 toward x2, with its cosine cphi and sine sphi) and v across it.
     !> The fault surface is v = g(u) + s(u)*x(row): x is the trace of the fault
     !> in the section across the strike, g the trace of the master fault in map
-    !> view, and s the scale of the section; a(u) is the weight of the
-    !> displacement along u. g, s and a are sampled every grid point from u0
-    !> on. The hanging wall is on the side hside of the surface in v, where the
-    !> weights alpha(row) and a(u) are positive. Its rocks shift along the
-    !> local dip by disp*alpha*a (positive: down the dip), times a Gaussian
-    !> decay of the width decay away from the surface (0: none).
+    !> view, and s the scale of the section; d(u) is the displacement
+    !> (positive for a normal fault). g, s and d are sampled every grid point
+    !> from u0 on. The hanging wall is on the side hside of the surface in v.
+    !> A branch (yn_block) moves only its block, between its surface and the
+    !> surface v = g(u) + s(u)*c(row) of the fault that bounds it, above its
+    !> start at the row zr; own(row) is the side of the hanging wall of the
+    !> fault that forms the bounding surface at each row. The rocks move in
+    !> the section, on paths parallel to the trace, by the displacement times
+    !> a Gaussian decay of the width decay away from the surface (0: none); sb
+    !> and sc are the arc lengths along the traces (arc_table).
     !
     type flower_surface
         real :: c2 = 0.0, c3 = 0.0, cphi = 1.0, sphi = 0.0, u0 = 0.0
-        real, allocatable, dimension(:) :: g, s, a, x, alpha
-        real :: disp = 0.0, decay = 0.0, hside = 1.0
+        real, allocatable, dimension(:) :: g, s, d, x, c, own
+        real, allocatable, dimension(:, :) :: sb, sc
+        real :: decay = 0.0, hside = 1.0, zr = 0.0
+        logical :: yn_block = .false.
     end type flower_surface
 
     private
@@ -286,6 +296,7 @@ contains
             ff(2)%disp = sgn*(rdisp(1) + (rdisp(2) - rdisp(1))*r(11))
             ff(2)%decay = dec
             ff(2)%hside = side
+            ff(2)%bound = 1
             kind(2) = 1
             nf = 2
 
@@ -345,19 +356,22 @@ contains
                         ff(nf)%decay = dec*(0.8 + 0.4*rr(6))
                         ff(nf)%hside = -sd
                         kind(nf) = merge(merge(3, 4, s == is), 2, j <= nin)
+                        ! The block of an inner branch closes on its parent; that
+                        ! of an outer branch on the master fault, or for the set
+                        ! of the second fault, on that fault above the split
+                        ! point (its trace follows the master fault below)
+                        ff(nf)%bound = merge(ia, merge(1, 2, s == is), j <= nin)
                     end if
                 end do
             end do
 
-            ! The order of action. A fault must not move the start of an older
-            ! branch off its parent, and a branch must start on its parent where
-            ! the parent is: the outer branches act first, from the deepest start
-            ! up (a fault does not move the rocks below its start); then the
-            ! inner branches that start on the first branch of the other set,
-            ! from the lowest start up (each lies in the footwall of the next),
-            ! and that first branch; then the inner branches that start on the
-            ! master fault, and the master fault, whose hanging wall carries
-            ! the starts of its branches along it
+            ! The order of the faults: the outer branches, from the deepest start
+            ! up; then the inner branches that start on the first branch of the
+            ! other set, from the lowest start up, and that first branch; then
+            ! the inner branches that start on the master fault, and the master
+            ! fault. The parents act first (flower_apply_2d, flower_apply_3d):
+            ! the master fault, the second fault, then the other branches in
+            ! this order
             allocate (fl(f)%order(1:nf))
             j = 0
             do
@@ -404,136 +418,266 @@ contains
 
     !
     !> Apply the flowers to the padded 2D model arrays (velocity w, RGT t,
-    !> facies m), each fault as a fault of rgm2_curved: the hanging wall shifts
-    !> along the local dip by the displacement. The displacement decays away
-    !> from the fault with a Gaussian profile (as with yn_disp_decay of
-    !> rgm2_curved), and fades to zero toward the start of a branch over the
-    !> length lfade, or over three times the displacement if that is longer.
+    !> facies m). The faults act from the parents to their branches: the
+    !> master fault first, then the second fault, then the other branches.
+    !> The rocks move along a fault, on paths parallel to its trace (at a
+    !> constant horizontal distance from it), by its displacement along the
+    !> path, so that they follow the bends of the fault. The displacement
+    !> decays away from the fault with a Gaussian profile (as with
+    !> yn_disp_decay of rgm2_curved). The master fault moves its hanging wall.
+    !> A branch moves only its block, between itself and the fault that bounds
+    !> it, with its full displacement down to its start on that fault, where
+    !> the block closes. Across the block, the paths change from those along
+    !> the branch to those along the bounding fault, so that the block slides
+    !> along both, and the block takes its rocks from its own side of the
+    !> bounding fault only, so that the offset there stays sharp. A reverse
+    !> branch lifts its block away from its start, so its displacement grows
+    !> from zero there over four times the displacement, and the block
+    !> stretches instead of opening a gap; its offset is half a grid point
+    !> about one row above the start.
+    !>
+    !> A block in the footwall of a fault with the same sense (or in the
+    !> hanging wall of a fault with the other sense) reduces the offset of
+    !> that fault. The displacement of that fault grows by that of the branch,
+    !> as the slips of branches add up along the fault they join, so that no
+    !> offset cancels.
     !>
     !> The faults are carried as chains of points in pc (labels id0 + 1,
     !> id0 + 2, ...): each fault moves the points of the older faults (those
     !> of the thrusts included) as it moves the rocks, and then adds its own
-    !> points, from its start upward. The labels are marked from the chains
-    !> afterwards (chain_label_2d), so that they keep their width however the
-    !> faults are bent or cut.
+    !> points, from its start upward. The points of a bounding fault stay,
+    !> and their displacement follows the shifts of the blocks along it. The
+    !> labels are marked from the chains afterwards (chain_label_2d), so that
+    !> they keep their width however the faults are bent or cut.
     !
-    subroutine flower_apply_2d(fl, id0, lfade, w, t, m, pc, yn_facies)
+    subroutine flower_apply_2d(fl, id0, w, t, m, pc, yn_facies)
 
         type(flower), dimension(:), intent(in) :: fl
         integer, intent(in) :: id0
-        real, intent(in) :: lfade
         real, dimension(:, :), intent(inout) :: w, t
         real, allocatable, dimension(:, :), intent(inout) :: m
         type(fault_chain), intent(inout) :: pc
         logical, intent(in) :: yn_facies
 
         real, allocatable, dimension(:, :) :: ww, tt, mm
-        real, allocatable, dimension(:) :: b, th, alpha, qx, qz, qd
-        integer, allocatable, dimension(:) :: qid, qch
-        real :: x0, dloc, zi, xj, q, dsp, dec, lf, hs, zs, xs, zp, xp, zn, xn, z1
-        integer :: n1, n2, fi, k, io, i, j, l, id, ni, nj, it, nq
-        logical :: yn_master
+        real, allocatable, dimension(:) :: b, c, sb, sc, alpha, qx, qz, qd, dd
+        integer, allocatable, dimension(:) :: qid, qch, ord, edge
+        logical, allocatable, dimension(:) :: yn_bound
+        real :: x0, dsp, dec, hs, zs, xs, zp, xp, zn, xn, zq, xq, z1, zr, g, q
+        integer :: n1, n2, fi, nf, k, kb, ko, io, i, j, l, id, ni, nj, it, nq
+        logical :: yn_block
         ! Spacing of the points along a fault (rows)
         real, parameter :: dp = 0.5
 
         n1 = size(w, 1)
         n2 = size(w, 2)
         id = id0
-        allocate (b(1:n1), th(1:n1), alpha(1:n1))
+        allocate (b(1:n1), c(1:n1), sb(1:n1), sc(1:n1), alpha(1:n1), edge(1:n1))
         call chain_append(pc, [real ::], [real ::], [real ::], [integer ::], [integer ::])
 
         do fi = 1, size(fl)
-            do io = 1, size(fl(fi)%fault)
 
-                k = fl(fi)%order(io)
+            nf = size(fl(fi)%fault)
+            ! Parents act before their branches: the master fault, then the
+            ! second fault, then the other branches in their order
+            ord = [1, 2, pack(fl(fi)%order, fl(fi)%order > 2)]
+
+            ! The displacements. The bounding trace of a block follows its
+            ! bounding fault above the start of that fault, and the fault that
+            ! it starts on below. Where the block reduces the offset of one of
+            ! these faults, the displacement of that fault grows by that of the
+            ! branch. The branches come before their parents here, so that the
+            ! growth passes on toward the master fault
+            dd = fl(fi)%fault%disp
+            do io = nf, 2, -1
+                k = ord(io)
+                ko = fl(fi)%fault(k)%bound
+                do while (ko > 0)
+                    if (fl(fi)%fault(k)%hside*fl(fi)%fault(ko)%hside*dd(k)*dd(ko) > 0) then
+                        dd(ko) = dd(ko) + sign(abs(dd(k)), dd(ko))
+                    end if
+                    if (fl(fi)%fault(k)%zroot <= fl(fi)%fault(ko)%zroot) then
+                        exit
+                    end if
+                    ko = fl(fi)%fault(ko)%bound
+                end do
+            end do
+
+            do io = 1, nf
+
+                k = ord(io)
                 b = fl(fi)%fault(k)%x
-                dsp = fl(fi)%fault(k)%disp
+                dsp = dd(k)
                 dec = fl(fi)%fault(k)%decay
                 hs = fl(fi)%fault(k)%hside
-                yn_master = fl(fi)%fault(k)%master
-                lf = max(lfade, 3.0*abs(dsp))
-                if (dsp < 0) then
-                    lf = max(2.5*lfade, 6.0*abs(dsp))
-                end if
+                zr = fl(fi)%fault(k)%zroot
+                kb = fl(fi)%fault(k)%bound
+                ! A branch moves its block, between itself and its bounding
+                ! fault kb (trace c), above its start
+                yn_block = kb > 0
 
-                ! Local dip (below pi/2 the fault dips toward -x2, as in
-                ! rgm2_curved) and the weight of the displacement: zero below the
-                ! start of a branch, rising smoothly over lf
+                ! The weight of the displacement: one, except at the start of a
+                ! branch. A block of a normal branch moves with its full
+                ! displacement down to its start. A block of a reverse branch
+                ! rises away from its start, and its displacement grows from zero
+                ! there over four times the displacement (as 1 - (1 - s)**2), so
+                ! that the block stretches at most twofold instead of opening a
+                ! gap at its start; the offset is half a grid point about one row
+                ! above the start
                 do i = 1, n1
-                    th(i) = 0.5*const_pi + atan(0.5*(b(min(i + 1, n1)) - b(max(i - 1, 1))))
-                    if (yn_master) then
-                        alpha(i) = 1.0
-                    else
-                        q = min(max((fl(fi)%fault(k)%zroot - (i - 1.0))/lf, 0.0), 1.0)
-                        alpha(i) = q*q*(3.0 - 2.0*q)
+                    alpha(i) = 1.0
+                    if (yn_block) then
+                        q = zr - (i - 1.0)
+                        if (q <= 0) then
+                            alpha(i) = 0.0
+                        else if (dsp < 0) then
+                            q = min(q/(4.0*abs(dsp)), 1.0)
+                            alpha(i) = 1.0 - (1.0 - q)**2
+                        end if
                     end if
                 end do
 
-                ! Shift the hanging wall: each point takes the values of its source
-                ! point, up the dip from it for a normal fault
+                ! Arc length along the trace from the top row
+                sb(1) = 0.0
+                do i = 2, n1
+                    sb(i) = sb(i - 1) + sqrt(1.0 + (b(i) - b(i - 1))**2)
+                end do
+
+                if (yn_block) then
+                    c = fl(fi)%fault(kb)%x
+                    sc(1) = 0.0
+                    do i = 2, n1
+                        sc(i) = sc(i - 1) + sqrt(1.0 + (c(i) - c(i - 1))**2)
+                    end do
+                    ! The block lies on the side -hs of the bounding trace; edge
+                    ! is the last column on that side at each row. A grid point
+                    ! on the trace belongs to the hanging wall of the fault that
+                    ! made the offset there
+                    do i = 1, n1
+                        ko = kb
+                        do while (i - 1.0 >= fl(fi)%fault(ko)%zroot .and. fl(fi)%fault(ko)%bound > 0)
+                            ko = fl(fi)%fault(ko)%bound
+                        end do
+                        if (hs > 0) then
+                            edge(i) = merge(floor(c(i)), ceiling(c(i)) - 1, fl(fi)%fault(ko)%hside < 0)
+                        else
+                            edge(i) = merge(ceiling(c(i)), floor(c(i)) + 1, fl(fi)%fault(ko)%hside > 0)
+                        end if
+                    end do
+                    ! The faults that form the bounding trace
+                    yn_bound = [(.false., i = 1, nf)]
+                    ko = kb
+                    do while (ko > 0)
+                        yn_bound(ko) = .true.
+                        ko = fl(fi)%fault(ko)%bound
+                    end do
+                end if
+
+                ! Move the hanging wall (the block of a branch): each point takes
+                ! the values of its source point, up the fault from it for a
+                ! normal fault
                 ww = w
                 tt = t
                 if (yn_facies) then
                     mm = m
                 end if
-                !$omp parallel do private(i, j, x0, dloc, zi, xj, ni, nj) collapse(2)
+                !$omp parallel do private(i, j, x0, zq, xq, ni, nj) collapse(2)
                 do j = 1, n2
                     do i = 1, n1
                         x0 = j - 1.0
-                        if (alpha(i) <= 0 .or. (x0 - b(i))*hs < 0) then
+                        if ((x0 - b(i))*hs < 0) then
                             cycle
                         end if
-                        dloc = dsp*alpha(i)
-                        if (dec > 0) then
-                            dloc = dloc*exp(-0.5*((x0 - b(i))/dec)**2)
+                        if (yn_block) then
+                            if (i - 1.0 >= zr .or. (edge(i) - x0)*hs < 0) then
+                                cycle
+                            end if
                         end if
-                        zi = i - dloc*sin(th(i))
-                        xj = j + dloc*cos(th(i))
-                        w(i, j) = bilinear(ww, zi - 1.0, xj - 1.0)
-                        t(i, j) = bilinear(tt, zi - 1.0, xj - 1.0)
+                        call source_point(i - 1.0, x0, zq, xq)
+                        ni = min(max(nint(zq) + 1, 1), n1)
+                        nj = min(max(nint(xq) + 1, 1), n2)
+                        if (yn_block) then
+                            w(i, j) = bilinear_side(ww, zq, xq, edge, hs)
+                            t(i, j) = bilinear_side(tt, zq, xq, edge, hs)
+                            nj = side_column(nj, edge(ni), hs, n2)
+                        else
+                            w(i, j) = bilinear(ww, zq, xq)
+                            t(i, j) = bilinear(tt, zq, xq)
+                        end if
                         if (yn_facies) then
-                            ni = min(max(nint(zi), 1), n1)
-                            nj = min(max(nint(xj), 1), n2)
                             m(i, j) = mm(ni, nj)
                         end if
                     end do
                 end do
                 !$omp end parallel do
 
-                ! Move the points of the older faults with the rocks: the point
-                ! that the shift took from the source s is now at p = s + u(p),
-                ! where u is the displacement at p (a fixed-point iteration)
-                !$omp parallel do private(l, zs, xs, zp, xp, zn, xn, it, dloc)
+                ! Move the points of the older faults with the rocks
+                !$omp parallel do private(l, zs, xs, zp, xp, zn, xn, zq, xq, it, ko, g)
                 do l = 1, pc%n
                     zs = pc%z(l)
                     xs = pc%x(l)
-                    if ((xs - row_value(b, zs))*hs < 0) then
-                        cycle
-                    end if
-                    zp = zs
-                    xp = xs
-                    do it = 1, 40
-                        dloc = dsp*row_value(alpha, zp)
-                        if (dec > 0) then
-                            dloc = dloc*exp(-0.5*((xp - row_value(b, zp))/dec)**2)
+                    if (yn_block) then
+                        ! The points of the bounding faults stay: the block slides
+                        ! along them. The displacement of the fault that made the
+                        ! offset on the trace grows by the shift of the block in
+                        ! its hanging wall, and shrinks by that in its footwall
+                        ko = pc%id(l) - id
+                        if (ko >= 1 .and. ko <= nf) then
+                            if (yn_bound(ko)) then
+                                if (zs < zr .and. abs(row_value(c, zs) - xs) < 0.01) then
+                                    g = row_value(alpha, zs)
+                                    if (dec > 0) then
+                                        g = g*exp(-0.5*((xs - row_value(b, zs))/dec)**2)
+                                    end if
+                                    pc%disp(l) = pc%disp(l) - hs*fl(fi)%fault(ko)%hside*dsp*g
+                                end if
+                                cycle
+                            end if
                         end if
-                        zn = zs + dloc*sin(row_value(th, zp))
-                        xn = xs - dloc*cos(row_value(th, zp))
-                        if (abs(zn - zp) + abs(xn - xp) < 1.0e-3) then
+                        ! Only the rocks on the side of the block move into it. The
+                        ! point that the shift took from the source s is now at p
+                        ! with source(p) = s (a fixed-point iteration), if p lies
+                        ! in the block
+                        if ((row_value(c, zs) - xs)*hs < 0) then
+                            cycle
+                        end if
+                        zp = zs
+                        xp = xs
+                        do it = 1, 40
+                            call source_point(zp, xp, zq, xq)
+                            zn = zp + zs - zq
+                            xn = xp + xs - xq
+                            if (abs(zn - zp) + abs(xn - xp) < 1.0e-3) then
+                                zp = zn
+                                xp = xn
+                                exit
+                            end if
                             zp = zn
                             xp = xn
-                            exit
+                        end do
+                        if (zp >= zr .or. (xp - row_value(b, zp))*hs < 0 .or. (row_value(c, zp) - xp)*hs < 0) then
+                            cycle
                         end if
-                        zp = zn
-                        xp = xn
-                    end do
+                    else
+                        ! A point of the hanging wall moves along its path by the
+                        ! displacement there
+                        if ((xs - row_value(b, zs))*hs < 0) then
+                            cycle
+                        end if
+                        g = dsp
+                        if (dec > 0) then
+                            g = g*exp(-0.5*((xs - row_value(b, zs))/dec)**2)
+                        end if
+                        zp = arc_row(sb, arc_at(sb, zs) + g)
+                        xp = row_value(b, zp) + xs - row_value(b, zs)
+                    end if
                     pc%z(l) = zp
                     pc%x(l) = xp
                 end do
                 !$omp end parallel do
 
                 ! The points of this fault, from just above its start upward
-                z1 = merge(n1 - 1.0, fl(fi)%fault(k)%zroot - 0.5*dp, yn_master)
+                z1 = merge(zr - 0.5*dp, n1 - 1.0, yn_block)
                 nq = max(floor(z1/dp), 0) + 1
                 allocate (qx(1:nq), qz(1:nq), qd(1:nq), qid(1:nq), qch(1:nq))
                 do i = 1, nq
@@ -547,10 +691,98 @@ contains
                 deallocate (qx, qz, qd, qid, qch)
 
             end do
-            id = id + size(fl(fi)%fault)
+            id = id + nf
         end do
 
     contains
+
+        !
+        !> The source (zq, xq) of the point (z, x) (0-based) in the hanging wall
+        !> (the block) of the current fault: the point up the path through it,
+        !> parallel to the trace, by the displacement times its decay. Across a
+        !> block, the source changes from that on the path along the branch
+        !> (at the branch) to that on the path along the bounding fault (at
+        !> that fault)
+        !
+        subroutine source_point(z, x, zq, xq)
+
+            real, intent(in) :: z, x
+            real, intent(out) :: zq, xq
+
+            real :: s, bz, cz, zc, wb
+
+            bz = row_value(b, z)
+            s = dsp*row_value(alpha, z)
+            if (dec > 0) then
+                s = s*exp(-0.5*((x - bz)/dec)**2)
+            end if
+            zq = arc_row(sb, arc_at(sb, z) - s)
+            xq = row_value(b, zq) + x - bz
+            if (yn_block) then
+                cz = row_value(c, z)
+                zc = arc_row(sc, arc_at(sc, z) - s)
+                wb = 1.0
+                if (abs(cz - bz) > 1.0e-3) then
+                    wb = min(max((cz - x)/(cz - bz), 0.0), 1.0)
+                end if
+                xq = wb*xq + (1.0 - wb)*(row_value(c, zc) + x - cz)
+                zq = wb*zq + (1.0 - wb)*zc
+            end if
+
+        end subroutine source_point
+
+        !
+        !> The arc length s along a trace at the 0-based row z, beyond the
+        !> trace continued vertically
+        !
+        pure function arc_at(s, z) result(v)
+
+            real, dimension(:), intent(in) :: s
+            real, intent(in) :: z
+            real :: v
+
+            if (z <= 0) then
+                v = s(1) + z
+            else if (z >= size(s) - 1.0) then
+                v = s(size(s)) + z - (size(s) - 1.0)
+            else
+                v = row_value(s, z)
+            end if
+
+        end function arc_at
+
+        !
+        !> The 0-based row where the arc length s along a trace is v (the
+        !> inverse of arc_at)
+        !
+        pure function arc_row(s, v) result(z)
+
+            real, dimension(:), intent(in) :: s
+            real, intent(in) :: v
+            real :: z
+
+            integer :: lo, hi, mid, n
+
+            n = size(s)
+            if (v <= s(1)) then
+                z = v - s(1)
+            else if (v >= s(n)) then
+                z = n - 1.0 + v - s(n)
+            else
+                lo = 1
+                hi = n
+                do while (hi - lo > 1)
+                    mid = (lo + hi)/2
+                    if (s(mid) <= v) then
+                        lo = mid
+                    else
+                        hi = mid
+                    end if
+                end do
+                z = lo - 1.0 + (v - s(lo))/(s(hi) - s(lo))
+            end if
+
+        end function arc_row
 
         pure function bilinear(a, z, x) result(val)
 
@@ -573,6 +805,56 @@ contains
                 + a(i1, j1 + 1)*(1 - wz)*wx + a(i1 + 1, j1 + 1)*wz*wx
 
         end function bilinear
+
+        !
+        !> The column jj (1-based) moved onto the side -hs of a bounding
+        !> trace, whose last column on that side is e (0-based), within 1 to n
+        !
+        pure function side_column(jj, e, hs, n) result(js)
+
+            integer, intent(in) :: jj, e, n
+            real, intent(in) :: hs
+            integer :: js
+
+            if (hs > 0) then
+                js = min(jj, e + 1)
+            else
+                js = max(jj, e + 1)
+            end if
+            js = min(max(js, 1), n)
+
+        end function side_column
+
+        !
+        !> Bilinear interpolation of a at the 0-based point (z, x) from one side
+        !> of a bounding trace only (the side -hs, whose last column at each
+        !> row is edge): a column of the stencil beyond the last column takes
+        !> the value at the last column
+        !
+        pure function bilinear_side(a, z, x, edge, hs) result(val)
+
+            real, dimension(:, :), intent(in) :: a
+            real, intent(in) :: z, x, hs
+            integer, dimension(:), intent(in) :: edge
+            real :: val
+
+            integer :: i1, j1, na, nb2
+            real :: wz, wx, zc, xc
+
+            na = size(a, 1)
+            nb2 = size(a, 2)
+            zc = min(max(z, 0.0), na - 1.001)
+            xc = min(max(x, 0.0), nb2 - 1.001)
+            i1 = int(zc) + 1
+            j1 = int(xc) + 1
+            wz = zc - (i1 - 1)
+            wx = xc - (j1 - 1)
+            val = a(i1, side_column(j1, edge(i1), hs, nb2))*(1 - wz)*(1 - wx) &
+                + a(i1 + 1, side_column(j1, edge(i1 + 1), hs, nb2))*wz*(1 - wx) &
+                + a(i1, side_column(j1 + 1, edge(i1), hs, nb2))*(1 - wz)*wx &
+                + a(i1 + 1, side_column(j1 + 1, edge(i1 + 1), hs, nb2))*wz*wx
+
+        end function bilinear_side
 
     end subroutine flower_apply_2d
 
@@ -671,33 +953,69 @@ contains
 
     !
     !> Apply the flowers to the padded 3D model arrays (velocity w, RGT t,
-    !> facies m), as flower_apply_2d: each fault shifts its hanging wall along
-    !> the local dip, with the displacement decaying away from the fault and
-    !> fading toward the start of a branch. The faults are carried as meshes
-    !> of points in pm (labels id0 + 1, id0 + 2, ...): each fault moves the
+    !> facies m), as flower_apply_2d in each section across the strike (at
+    !> each u): the faults act from the parents to their branches, the rocks
+    !> move along a fault on paths parallel to its trace in the section, and a
+    !> branch moves only its block, between itself and the fault that bounds
+    !> it, with its displacement down to its start. The displacement of a
+    !> fault grows by that of the branches whose blocks would reduce its
+    !> offset, at each u, since the displacement of a branch falls to zero
+    !> along strike (flower_draw_3d). The faults are carried as meshes of
+    !> points in pm (labels id0 + 1, id0 + 2, ...): each fault moves the
     !> meshes of the older faults (those of the thrusts included) as it moves
-    !> the rocks, and then adds its own mesh. The labels are marked from the
-    !> meshes afterwards (mesh_label_3d).
+    !> the rocks, and then adds its own mesh. The points of a bounding fault
+    !> stay, and their displacement follows the shifts of the blocks along
+    !> it. The labels are marked from the meshes afterwards (mesh_label_3d).
     !
-    subroutine flower_apply_3d(fl3, id0, lfade, w, t, m, pm, yn_facies)
+    subroutine flower_apply_3d(fl3, id0, w, t, m, pm, yn_facies)
 
         type(flower_3d), dimension(:), intent(in) :: fl3
         integer, intent(in) :: id0
-        real, intent(in) :: lfade
         real, dimension(:, :, :), intent(inout) :: w, t
         real, allocatable, dimension(:, :, :), intent(inout) :: m
         type(fault_mesh), intent(inout) :: pm
         logical, intent(in) :: yn_facies
 
         type(flower_surface) :: sf
-        integer :: n1, fi, io, k, i, id
-        real :: lf, q
+        real, allocatable, dimension(:, :) :: dd
+        real, allocatable, dimension(:) :: hs
+        integer, allocatable, dimension(:) :: ord
+        logical, allocatable, dimension(:) :: yn_bound
+        integer :: n1, nf, nu, fi, io, k, ko, kb, i, id
 
         n1 = size(w, 1)
         id = id0
-        allocate (sf%alpha(1:n1))
+        allocate (sf%own(1:n1))
 
         do fi = 1, size(fl3)
+
+            nf = size(fl3(fi)%sec%fault)
+            nu = size(fl3(fi)%g)
+            hs = fl3(fi)%sec%fault%hside
+            ! Parents act before their branches: the master fault, then the
+            ! second fault, then the other branches in their order
+            ord = [1, 2, pack(fl3(fi)%sec%order, fl3(fi)%sec%order > 2)]
+
+            ! The displacements along strike, grown as in flower_apply_2d, at
+            ! each sample of u
+            allocate (dd(1:nu, 1:nf))
+            do k = 1, nf
+                dd(:, k) = fl3(fi)%sec%fault(k)%disp*fl3(fi)%a(:, k)
+            end do
+            do io = nf, 2, -1
+                k = ord(io)
+                ko = fl3(fi)%sec%fault(k)%bound
+                do while (ko > 0)
+                    where (hs(k)*hs(ko)*dd(:, k)*dd(:, ko) > 0)
+                        dd(:, ko) = dd(:, ko) + sign(abs(dd(:, k)), dd(:, ko))
+                    end where
+                    if (fl3(fi)%sec%fault(k)%zroot <= fl3(fi)%sec%fault(ko)%zroot) then
+                        exit
+                    end if
+                    ko = fl3(fi)%sec%fault(ko)%bound
+                end do
+            end do
+
             sf%c2 = fl3(fi)%c2
             sf%c3 = fl3(fi)%c3
             sf%cphi = cos(fl3(fi)%strike)
@@ -705,117 +1023,305 @@ contains
             sf%u0 = fl3(fi)%u0
             sf%g = fl3(fi)%g
             sf%s = fl3(fi)%s
-            do io = 1, size(fl3(fi)%sec%fault)
 
-                k = fl3(fi)%sec%order(io)
-                sf%a = fl3(fi)%a(:, k)
+            do io = 1, nf
+
+                k = ord(io)
+                kb = fl3(fi)%sec%fault(k)%bound
                 sf%x = fl3(fi)%sec%fault(k)%x - fl3(fi)%sec%xs
-                sf%disp = fl3(fi)%sec%fault(k)%disp
+                sf%d = dd(:, k)
                 sf%decay = fl3(fi)%sec%fault(k)%decay
-                sf%hside = fl3(fi)%sec%fault(k)%hside
+                sf%hside = hs(k)
+                sf%zr = fl3(fi)%sec%fault(k)%zroot
+                sf%yn_block = kb > 0
+                call arc_table(sf%x, sf%s, sf%sb)
 
-                ! The weight of the displacement with depth: zero below the start
-                ! of a branch, rising smoothly (over a longer distance for a
-                ! reverse fault, which stretches the layers there)
-                lf = max(lfade, 3.0*abs(sf%disp))
-                if (sf%disp < 0) then
-                    lf = max(2.5*lfade, 6.0*abs(sf%disp))
+                yn_bound = [(.false., i = 1, nf)]
+                if (sf%yn_block) then
+                    sf%c = fl3(fi)%sec%fault(kb)%x - fl3(fi)%sec%xs
+                    call arc_table(sf%c, sf%s, sf%sc)
+                    ! A grid point on the bounding surface belongs to the hanging
+                    ! wall of the fault that made the offset there
+                    do i = 1, n1
+                        ko = kb
+                        do while (i - 1.0 >= fl3(fi)%sec%fault(ko)%zroot .and. fl3(fi)%sec%fault(ko)%bound > 0)
+                            ko = fl3(fi)%sec%fault(ko)%bound
+                        end do
+                        sf%own(i) = hs(ko)
+                    end do
+                    ! The faults that form the bounding surface
+                    ko = kb
+                    do while (ko > 0)
+                        yn_bound(ko) = .true.
+                        ko = fl3(fi)%sec%fault(ko)%bound
+                    end do
                 end if
-                do i = 1, n1
-                    if (fl3(fi)%sec%fault(k)%master) then
-                        sf%alpha(i) = 1.0
-                    else
-                        q = min(max((fl3(fi)%sec%fault(k)%zroot - (i - 1.0))/lf, 0.0), 1.0)
-                        sf%alpha(i) = q*q*(3.0 - 2.0*q)
-                    end if
-                end do
 
-                call surface_shift_3d(sf, w, t, m, pm, yn_facies)
+                call surface_shift_3d(sf, w, t, m, pm, yn_facies, id, yn_bound, hs)
                 call surface_mesh_3d(sf, pm, id + k, size(w, 2), size(w, 3))
 
             end do
-            id = id + size(fl3(fi)%sec%fault)
+            id = id + nf
+            deallocate (dd)
+
         end do
 
     end subroutine flower_apply_3d
 
     !
-    !> Whether the point (z, y, x) (0-based depth and columns along x2 and x3)
-    !> lies in the hanging wall of the fault sf, and the displacement
-    !> (dz, dy, dx) of the rocks at it: along the local dip, that is, down the
-    !> surface and normal to its trace in map view
+    !> The arc length sa(row, iu) along the trace v = g + s(iu)*x(row) of a
+    !> surface in the section at the sample iu of u, from the top row down
     !
-    pure subroutine surface_kinematics(sf, z, y, x, yn, dz, dy, dx)
+    pure subroutine arc_table(x, s, sa)
+
+        real, dimension(:), intent(in) :: x, s
+        real, allocatable, dimension(:, :), intent(out) :: sa
+
+        integer :: i, iu
+
+        allocate (sa(1:size(x), 1:size(s)))
+        do iu = 1, size(s)
+            sa(1, iu) = 0.0
+            do i = 2, size(x)
+                sa(i, iu) = sa(i - 1, iu) + sqrt(1.0 + (s(iu)*(x(i) - x(i - 1)))**2)
+            end do
+        end do
+
+    end subroutine arc_table
+
+    !
+    !> The arc length along a trace (sa of arc_table) at the 0-based row z,
+    !> between the samples iu and iu + 1 of u (wu: weight of the second);
+    !> beyond the trace, continued vertically
+    !
+    pure function surface_arc(sa, iu, wu, z) result(v)
+
+        real, dimension(:, :), intent(in) :: sa
+        integer, intent(in) :: iu
+        real, intent(in) :: wu, z
+        real :: v
+
+        integer :: i, n
+        real :: w
+
+        n = size(sa, 1)
+        if (z <= 0) then
+            v = z
+        else if (z >= n - 1.0) then
+            v = (1.0 - wu)*sa(n, iu) + wu*sa(n, iu + 1) + z - (n - 1.0)
+        else
+            i = int(z)
+            w = z - i
+            v = (1.0 - wu)*((1.0 - w)*sa(i + 1, iu) + w*sa(i + 2, iu)) &
+                + wu*((1.0 - w)*sa(i + 1, iu + 1) + w*sa(i + 2, iu + 1))
+        end if
+
+    end function surface_arc
+
+    !
+    !> The 0-based row where the arc length along a trace is v (the inverse of
+    !> surface_arc)
+    !
+    pure function surface_arc_row(sa, iu, wu, v) result(z)
+
+        real, dimension(:, :), intent(in) :: sa
+        integer, intent(in) :: iu
+        real, intent(in) :: wu, v
+        real :: z
+
+        integer :: lo, hi, mid, n
+        real :: slo, shi
+
+        n = size(sa, 1)
+        shi = (1.0 - wu)*sa(n, iu) + wu*sa(n, iu + 1)
+        if (v <= 0) then
+            z = v
+        else if (v >= shi) then
+            z = n - 1.0 + v - shi
+        else
+            lo = 1
+            hi = n
+            do while (hi - lo > 1)
+                mid = (lo + hi)/2
+                if ((1.0 - wu)*sa(mid, iu) + wu*sa(mid, iu + 1) <= v) then
+                    lo = mid
+                else
+                    hi = mid
+                end if
+            end do
+            slo = (1.0 - wu)*sa(lo, iu) + wu*sa(lo, iu + 1)
+            shi = (1.0 - wu)*sa(hi, iu) + wu*sa(hi, iu + 1)
+            z = lo - 1.0 + (v - slo)/(shi - slo)
+        end if
+
+    end function surface_arc_row
+
+    !
+    !> The map coordinates (u, v) of the point (y along x2, x along x3) for
+    !> the surface sf, the sample iu of u before it and the weight wu of the
+    !> next one, and there the trace g, the scale s of the section and the
+    !> displacement d
+    !
+    pure subroutine surface_frame(sf, y, x, u, v, iu, wu, g, s, d)
 
         type(flower_surface), intent(in) :: sf
-        real, intent(in) :: z, y, x
-        logical, intent(out) :: yn
-        real, intent(out) :: dz, dy, dx
+        real, intent(in) :: y, x
+        real, intent(out) :: u, v, wu, g, s, d
+        integer, intent(out) :: iu
 
-        integer :: i, iu, n1, nu
-        real :: w, wu, xr, az, slope, d3, d2, u, v, uq, g, s, a, gp, sp, b, q, nn, th, d, dh
+        real :: uq
 
-        n1 = size(sf%x)
-        nu = size(sf%g)
-        d3 = x - sf%c3
-        d2 = y - sf%c2
-        u = d3*sf%cphi + d2*sf%sphi
-        v = -d3*sf%sphi + d2*sf%cphi
+        u = (x - sf%c3)*sf%cphi + (y - sf%c2)*sf%sphi
+        v = -(x - sf%c3)*sf%sphi + (y - sf%c2)*sf%cphi
         uq = u - sf%u0
-        iu = min(max(floor(uq) + 1, 1), nu - 1)
+        iu = min(max(floor(uq) + 1, 1), size(sf%g) - 1)
         wu = min(max(uq - (iu - 1.0), 0.0), 1.0)
         g = (1.0 - wu)*sf%g(iu) + wu*sf%g(iu + 1)
         s = (1.0 - wu)*sf%s(iu) + wu*sf%s(iu + 1)
-        a = (1.0 - wu)*sf%a(iu) + wu*sf%a(iu + 1)
-        gp = sf%g(iu + 1) - sf%g(iu)
-        sp = sf%s(iu + 1) - sf%s(iu)
-        i = min(max(floor(z) + 1, 1), n1 - 1)
-        w = min(max(z + 1.0 - i, 0.0), 1.0)
-        xr = (1.0 - w)*sf%x(i) + w*sf%x(i + 1)
-        az = (1.0 - w)*sf%alpha(i) + w*sf%alpha(i + 1)
-        slope = (1.0 - w)*0.5*(sf%x(i + 1) - sf%x(max(i - 1, 1))) + w*0.5*(sf%x(min(i + 2, n1)) - sf%x(i))
-        b = g + s*xr
+        d = (1.0 - wu)*sf%d(iu) + wu*sf%d(iu + 1)
 
-        ! The normal of the trace in map view (toward +v) and the dip
-        q = gp + sp*xr
-        nn = sqrt(1.0 + q**2)
-        th = 0.5*rpi + atan(s*slope/nn)
+    end subroutine surface_frame
 
-        yn = az*a > 0 .and. (v - b)*sf%hside >= 0
-        d = sf%disp*az*a
-        if (sf%decay > 0) then
-            d = d*exp(-0.5*((v - b)/(nn*sf%decay))**2)
+    !
+    !> The weight of the displacement d of the surface sf at the 0-based row
+    !> z: one, except for a block, whose weight is zero from its start down,
+    !> and for a reverse block grows from zero at its start over four times
+    !> the displacement (as in flower_apply_2d)
+    !
+    pure function surface_weight(sf, z, d) result(a)
+
+        type(flower_surface), intent(in) :: sf
+        real, intent(in) :: z, d
+        real :: a
+
+        integer :: i
+        real :: w, q0, q1
+
+        a = 1.0
+        if (sf%yn_block) then
+            i = min(max(int(z), 0), size(sf%x) - 2)
+            w = min(max(z - i, 0.0), 1.0)
+            q0 = sf%zr - i
+            q1 = sf%zr - (i + 1.0)
+            if (d < 0) then
+                q0 = min(q0/(4.0*abs(d)), 1.0)
+                q1 = min(q1/(4.0*abs(d)), 1.0)
+                a = merge(1.0 - (1.0 - q0)**2, 0.0, q0 > 0)*(1.0 - w) + merge(1.0 - (1.0 - q1)**2, 0.0, q1 > 0)*w
+            else
+                a = merge(1.0, 0.0, q0 > 0)*(1.0 - w) + merge(1.0, 0.0, q1 > 0)*w
+            end if
         end if
-        dz = d*sin(th)
-        dh = -d*cos(th)
-        dx = dh*(-sf%sphi - q*sf%cphi)/nn
-        dy = dh*(sf%cphi - q*sf%sphi)/nn
 
-    end subroutine surface_kinematics
+    end function surface_weight
 
     !
-    !> Shift the hanging wall of the fault sf in the padded 3D model arrays
-    !> (velocity w, RGT t, facies m): each grid point of it takes the values
-    !> of its source point. Then move the meshes pm with the rocks: a point s
-    !> stays where it is if it lies outside the hanging wall, and it appears
-    !> at the point p of the hanging wall with p = s + u(p), where u is the
-    !> displacement at p (a fixed-point iteration), if that p lies in the
-    !> hanging wall.
+    !> The decay of the displacement of the surface sf at the distance dv
+    !> across the strike from its trace at the 0-based row z (sample iu of u)
     !
-    subroutine surface_shift_3d(sf, w, t, m, pm, yn_facies)
+    pure function surface_decay(sf, iu, z, dv) result(a)
+
+        type(flower_surface), intent(in) :: sf
+        integer, intent(in) :: iu
+        real, intent(in) :: z, dv
+        real :: a
+
+        real :: q
+
+        a = 1.0
+        if (sf%decay > 0) then
+            ! The distance from the trace normal to it in map view
+            q = sf%g(iu + 1) - sf%g(iu) + (sf%s(iu + 1) - sf%s(iu))*row_value(sf%x, z)
+            a = exp(-0.5*(dv/(sqrt(1.0 + q**2)*sf%decay))**2)
+        end if
+
+    end function surface_decay
+
+    !
+    !> The source (zq, vq), in the same section, of the point (z, v) in the
+    !> hanging wall (the block) of the surface sf, as source_point of
+    !> flower_apply_2d: up the path through the point, parallel to the trace
+    !> in the section, by the displacement times its weight and decay; across
+    !> a block, the source changes from that on the path along the surface
+    !> to that on the path along the bounding surface. iu, wu, g, s and d are
+    !> those of surface_frame at the point.
+    !
+    pure subroutine surface_source(sf, iu, wu, g, s, d, z, v, zq, vq)
+
+        type(flower_surface), intent(in) :: sf
+        integer, intent(in) :: iu
+        real, intent(in) :: wu, g, s, d, z, v
+        real, intent(out) :: zq, vq
+
+        real :: bz, cz, zc, sd, wb
+
+        bz = g + s*row_value(sf%x, z)
+        sd = d*surface_weight(sf, z, d)*surface_decay(sf, iu, z, v - bz)
+        zq = surface_arc_row(sf%sb, iu, wu, surface_arc(sf%sb, iu, wu, z) - sd)
+        vq = g + s*row_value(sf%x, zq) + v - bz
+        if (sf%yn_block) then
+            cz = g + s*row_value(sf%c, z)
+            zc = surface_arc_row(sf%sc, iu, wu, surface_arc(sf%sc, iu, wu, z) - sd)
+            wb = 1.0
+            if (abs(cz - bz) > 1.0e-3) then
+                wb = min(max((cz - v)/(cz - bz), 0.0), 1.0)
+            end if
+            vq = wb*vq + (1.0 - wb)*(g + s*row_value(sf%c, zc) + v - cz)
+            zq = wb*zq + (1.0 - wb)*zc
+        end if
+
+    end subroutine surface_source
+
+    !
+    !> Whether the grid point (i, j, k) (1-based) lies on the side of the
+    !> block of the surface sf (the side -hside of its bounding surface); a
+    !> point on the bounding surface belongs to the hanging wall of the
+    !> fault that made the offset there
+    !
+    pure function block_side(sf, i, j, k) result(yn)
+
+        type(flower_surface), intent(in) :: sf
+        integer, intent(in) :: i, j, k
+        logical :: yn
+
+        integer :: iu
+        real :: u, v, wu, g, s, d, e
+
+        call surface_frame(sf, j - 1.0, k - 1.0, u, v, iu, wu, g, s, d)
+        e = (g + s*sf%c(i) - v)*sf%hside
+        yn = e > 0 .or. (e == 0 .and. sf%own(i)*sf%hside < 0)
+
+    end function block_side
+
+    !
+    !> Shift the hanging wall of the surface sf (the block of a branch) in the
+    !> padded 3D model arrays (velocity w, RGT t, facies m): each grid point
+    !> of it takes the values of its source point; a block takes them from
+    !> its own side of the bounding surface only. Then move the meshes pm
+    !> with the rocks: a point stays where it is if it lies outside the
+    !> hanging wall (the block), and it appears at the point p of the
+    !> hanging wall (the block) whose source it is, if there is one. The points
+    !> of the bounding faults (yn_bound, by fault of the flower, whose labels
+    !> start after id) stay, and their displacement grows by the shift of
+    !> the block where it lies in their hanging wall (hs: sides of the
+    !> hanging walls), and shrinks by it where it lies in their footwall.
+    !
+    subroutine surface_shift_3d(sf, w, t, m, pm, yn_facies, id, yn_bound, hs)
 
         type(flower_surface), intent(in) :: sf
         real, dimension(:, :, :), intent(inout) :: w, t
         real, allocatable, dimension(:, :, :), intent(inout) :: m
         type(fault_mesh), intent(inout) :: pm
         logical, intent(in) :: yn_facies
+        integer, intent(in) :: id
+        logical, dimension(:), intent(in) :: yn_bound
+        real, dimension(:), intent(in) :: hs
 
         real, allocatable, dimension(:, :, :) :: ww, tt, mm
         real, allocatable, dimension(:) :: t2, t3, tz
+        integer, allocatable, dimension(:) :: kp
         logical, allocatable, dimension(:) :: stay, move
-        integer :: n1, n2, n3, i, j, k, l, it, np
-        real :: dz, dy, dx, z0, y0, x0, z, y, x, zn, yn_, xn
-        logical :: yn
+        integer :: n1, n2, n3, i, j, k, l, it, np, iu, ko, mi
+        real :: z, u, v, wu, g, s, d, bz, cz, zq, vq, yq, xq, zs, vs, zp, vp, zn, vn, a
 
         n1 = size(w, 1)
         n2 = size(w, 2)
@@ -825,22 +1331,39 @@ contains
         if (yn_facies) then
             mm = m
         end if
-        !$omp parallel do private(i, j, k, yn, dz, dy, dx) collapse(3)
+        !$omp parallel do private(i, j, k, z, u, v, iu, wu, g, s, d, bz, cz, zq, vq, yq, xq) collapse(3)
         do k = 1, n3
             do j = 1, n2
                 do i = 1, n1
-                    call surface_kinematics(sf, i - 1.0, j - 1.0, k - 1.0, yn, dz, dy, dx)
-                    if (.not. yn) then
+                    z = i - 1.0
+                    call surface_frame(sf, j - 1.0, k - 1.0, u, v, iu, wu, g, s, d)
+                    bz = g + s*sf%x(i)
+                    if ((v - bz)*sf%hside < 0) then
                         cycle
                     end if
-                    if (abs(dz) + abs(dy) + abs(dx) < 1.0e-4) then
+                    if (sf%yn_block) then
+                        if (z >= sf%zr) then
+                            cycle
+                        end if
+                        if (.not. block_side(sf, i, j, k)) then
+                            cycle
+                        end if
+                    end if
+                    call surface_source(sf, iu, wu, g, s, d, z, v, zq, vq)
+                    if (abs(zq - z) + abs(vq - v) < 1.0e-4) then
                         cycle
                     end if
-                    w(i, j, k) = trilinear(ww, i - 1.0 - dz, j - 1.0 - dy, k - 1.0 - dx)
-                    t(i, j, k) = trilinear(tt, i - 1.0 - dz, j - 1.0 - dy, k - 1.0 - dx)
-                    if (yn_facies) then
-                        m(i, j, k) = mm(min(max(nint(i - dz), 1), n1), min(max(nint(j - dy), 1), n2), &
-                            min(max(nint(k - dx), 1), n3))
+                    yq = sf%c2 + u*sf%sphi + vq*sf%cphi
+                    xq = sf%c3 + u*sf%cphi - vq*sf%sphi
+                    if (sf%yn_block) then
+                        call sample_side(zq, yq, xq, w(i, j, k), t(i, j, k), m, i, j, k)
+                    else
+                        w(i, j, k) = trilinear(ww, zq, yq, xq)
+                        t(i, j, k) = trilinear(tt, zq, yq, xq)
+                        if (yn_facies) then
+                            m(i, j, k) = mm(min(max(nint(zq) + 1, 1), n1), min(max(nint(yq) + 1, 1), n2), &
+                                min(max(nint(xq) + 1, 1), n3))
+                        end if
                     end if
                 end do
             end do
@@ -851,50 +1374,159 @@ contains
         if (np == 0) then
             return
         end if
-        allocate (t2(1:np), t3(1:np), tz(1:np), stay(1:np), move(1:np))
-        !$omp parallel do private(l, it, z0, y0, x0, z, y, x, zn, yn_, xn, yn, dz, dy, dx)
+        allocate (t2(1:np), t3(1:np), tz(1:np), stay(1:np), move(1:np), kp(1:np))
+        ! The fault of the flower that each point belongs to (or none)
+        do mi = 1, pm%nm
+            kp(pm%off(mi) + 1:pm%off(mi) + pm%ns(mi)*pm%nu(mi)) = pm%id(mi) - id
+        end do
+        !$omp parallel do private(l, it, ko, z, u, v, iu, wu, g, s, d, bz, cz, zq, vq, zs, vs, zp, vp, zn, vn, a)
         do l = 1, np
             t2(l) = pm%x2(l)
             t3(l) = pm%x3(l)
             tz(l) = pm%z(l)
-            stay(l) = .false.
+            stay(l) = .true.
             move(l) = .false.
             if (.not. pm%v(l)) then
+                stay(l) = .false.
                 cycle
             end if
-            z0 = pm%z(l)
-            y0 = pm%x2(l)
-            x0 = pm%x3(l)
-            call surface_kinematics(sf, z0, y0, x0, yn, dz, dy, dx)
-            stay(l) = .not. yn
-            z = z0
-            y = y0
-            x = x0
-            do it = 1, 50
-                call surface_kinematics(sf, z, y, x, yn, dz, dy, dx)
-                zn = z0 + dz
-                yn_ = y0 + dy
-                xn = x0 + dx
-                if (abs(zn - z) + abs(yn_ - y) + abs(xn - x) < 1.0e-3) then
-                    z = zn
-                    y = yn_
-                    x = xn
-                    exit
+            zs = pm%z(l)
+            call surface_frame(sf, pm%x2(l), pm%x3(l), u, vs, iu, wu, g, s, d)
+            bz = g + s*row_value(sf%x, zs)
+            if (sf%yn_block) then
+                cz = g + s*row_value(sf%c, zs)
+                ko = kp(l)
+                if (ko >= 1 .and. ko <= size(yn_bound)) then
+                    if (yn_bound(ko)) then
+                        if (zs < sf%zr .and. abs(cz - vs) < 0.01) then
+                            a = surface_weight(sf, zs, d)*surface_decay(sf, iu, zs, vs - bz)
+                            pm%disp(l) = pm%disp(l) - sf%hside*hs(ko)*d*a
+                        end if
+                        cycle
+                    end if
                 end if
-                z = zn
-                y = yn_
-                x = xn
-            end do
-            call surface_kinematics(sf, z, y, x, yn, dz, dy, dx)
-            move(l) = yn
-            tz(l) = z
-            t2(l) = y
-            t3(l) = x
+                stay(l) = .not. (zs < sf%zr .and. (vs - bz)*sf%hside >= 0 .and. (cz - vs)*sf%hside >= 0)
+                if ((cz - vs)*sf%hside < 0) then
+                    cycle
+                end if
+                ! The point p of the block with source(p) = s (a fixed-point
+                ! iteration), if there is one
+                zp = zs
+                vp = vs
+                do it = 1, 40
+                    call surface_source(sf, iu, wu, g, s, d, zp, vp, zq, vq)
+                    zn = zp + zs - zq
+                    vn = vp + vs - vq
+                    if (abs(zn - zp) + abs(vn - vp) < 1.0e-3) then
+                        zp = zn
+                        vp = vn
+                        exit
+                    end if
+                    zp = zn
+                    vp = vn
+                end do
+                if (zp >= sf%zr .or. (vp - g - s*row_value(sf%x, zp))*sf%hside < 0 &
+                        .or. (g + s*row_value(sf%c, zp) - vp)*sf%hside < 0) then
+                    cycle
+                end if
+            else
+                ! A point of the hanging wall moves along its path by the
+                ! displacement there
+                if ((vs - bz)*sf%hside < 0) then
+                    cycle
+                end if
+                stay(l) = .false.
+                a = d*surface_decay(sf, iu, zs, vs - bz)
+                zp = surface_arc_row(sf%sb, iu, wu, surface_arc(sf%sb, iu, wu, zs) + a)
+                vp = g + s*row_value(sf%x, zp) + vs - bz
+            end if
+            move(l) = .true.
+            tz(l) = zp
+            t2(l) = sf%c2 + u*sf%sphi + vp*sf%cphi
+            t3(l) = sf%c3 + u*sf%cphi - vp*sf%sphi
         end do
         !$omp end parallel do
         call mesh_split_3d(pm, t2, t3, tz, stay, move)
 
     contains
+
+        !
+        !> The values of w, t and m at the point (z, y, x) (0-based) of the
+        !> arrays before the shift, from the grid points on the side of the
+        !> block only: trilinear interpolation over those of the eight grid
+        !> points around it (all of them if none is on that side); the facies
+        !> is that of the closest of them
+        !
+        subroutine sample_side(z, y, x, wv, tv, mv, i0, j0, k0)
+
+            real, intent(in) :: z, y, x
+            real, intent(inout) :: wv, tv
+            real, allocatable, dimension(:, :, :), intent(inout) :: mv
+            integer, intent(in) :: i0, j0, k0
+
+            integer :: i1, j1, k1, a1, a2, a3, ib, jb, kb
+            real :: wz, wy, wx, zc, yc, xc, c, sw, best
+            logical :: yn_any
+
+            zc = min(max(z, 0.0), n1 - 1.001)
+            yc = min(max(y, 0.0), n2 - 1.001)
+            xc = min(max(x, 0.0), n3 - 1.001)
+            i1 = int(zc) + 1
+            j1 = int(yc) + 1
+            k1 = int(xc) + 1
+            wz = zc - (i1 - 1)
+            wy = yc - (j1 - 1)
+            wx = xc - (k1 - 1)
+            yn_any = .false.
+            do a3 = 0, 1
+                do a2 = 0, 1
+                    do a1 = 0, 1
+                        if (block_side(sf, i1 + a1, j1 + a2, k1 + a3)) then
+                            yn_any = .true.
+                        end if
+                    end do
+                end do
+            end do
+            wv = 0.0
+            tv = 0.0
+            sw = 0.0
+            best = -1.0
+            ib = i1
+            jb = j1
+            kb = k1
+            do a3 = 0, 1
+                do a2 = 0, 1
+                    do a1 = 0, 1
+                        if (yn_any) then
+                            if (.not. block_side(sf, i1 + a1, j1 + a2, k1 + a3)) then
+                                cycle
+                            end if
+                        end if
+                        c = merge(wz, 1.0 - wz, a1 == 1)*merge(wy, 1.0 - wy, a2 == 1)*merge(wx, 1.0 - wx, a3 == 1)
+                        wv = wv + c*ww(i1 + a1, j1 + a2, k1 + a3)
+                        tv = tv + c*tt(i1 + a1, j1 + a2, k1 + a3)
+                        sw = sw + c
+                        if (c > best) then
+                            best = c
+                            ib = i1 + a1
+                            jb = j1 + a2
+                            kb = k1 + a3
+                        end if
+                    end do
+                end do
+            end do
+            if (sw > 0) then
+                wv = wv/sw
+                tv = tv/sw
+            else
+                wv = ww(ib, jb, kb)
+                tv = tt(ib, jb, kb)
+            end if
+            if (yn_facies) then
+                mv(i0, j0, k0) = mm(ib, jb, kb)
+            end if
+
+        end subroutine sample_side
 
         pure function trilinear(a, z, y, x) result(val)
 
@@ -926,9 +1558,9 @@ contains
     !
     !> Add to the meshes pm the mesh of the fault sf with the label id: a
     !> section at each sample of u, with a point at each row, within the padded
-    !> model of n2 by n3 columns. A point is valid where the weight alpha is
-    !> positive and the displacement along u is at least half a grid point (the
-    !> fault causes no visible offset beyond).
+    !> model of n2 by n3 columns. A point is valid above the start of a branch
+    !> where the displacement is at least half a grid point (the fault causes
+    !> no visible offset beyond).
     !
     subroutine surface_mesh_3d(sf, pm, id, n2, n3)
 
@@ -939,13 +1571,13 @@ contains
         real, allocatable, dimension(:) :: q2, q3, qz, qd
         logical, allocatable, dimension(:) :: qv
         integer :: n1, nu, iu, i, j
-        real :: u, v, du
+        real :: u, v, du, a
 
         n1 = size(sf%x)
         nu = size(sf%g)
         allocate (q2(1:nu*n1), q3(1:nu*n1), qz(1:nu*n1), qd(1:nu*n1), qv(1:nu*n1))
 
-        !$omp parallel do private(iu, i, j, u, v)
+        !$omp parallel do private(iu, i, j, u, v, a)
         do iu = 1, nu
             u = sf%u0 + (iu - 1.0)
             do i = 1, n1
@@ -954,10 +1586,11 @@ contains
                 q3(j) = sf%c3 + u*sf%cphi - v*sf%sphi
                 q2(j) = sf%c2 + u*sf%sphi + v*sf%cphi
                 qz(j) = i - 1.0
-                qv(j) = sf%alpha(i) > 0 .and. abs(sf%disp)*sf%a(iu) >= 0.5 .and. q2(j) >= -2.0 .and. q2(j) <= n2 + 1.0 &
+                a = surface_weight(sf, i - 1.0, sf%d(iu))
+                qv(j) = a > 0 .and. abs(sf%d(iu)) >= 0.5 .and. q2(j) >= -2.0 .and. q2(j) <= n2 + 1.0 &
                     .and. q3(j) >= -2.0 .and. q3(j) <= n3 + 1.0
                 ! The displacement of the hanging wall, positive for a normal fault
-                qd(j) = sf%disp*sf%alpha(i)*sf%a(iu)
+                qd(j) = sf%d(iu)*a
             end do
         end do
         !$omp end parallel do

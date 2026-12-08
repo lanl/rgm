@@ -142,6 +142,10 @@ module geological_model_2d_curved
         real, dimension(1:2) :: thrust_trishear = [40.0, 100.0]
         real :: thrust_roof = 0.0
         real, dimension(1:2) :: thrust_roof_z = [0.3, 0.6]
+        !> Range of the distance between the ramps of consecutive forethrusts,
+        !> relative to the model size along the transport direction; [0, 0]:
+        !> automatic
+        real, dimension(1:2) :: thrust_spacing = [0.0, 0.0]
         real :: thrust_back = 0.0
         character(len=12) :: thrust_sequence = 'forward'
         !> Transport direction of the thrusts: 'right' (toward +x2), 'left' or 'random'
@@ -240,8 +244,8 @@ module geological_model_2d_curved
         !> Whether or not to set a custom point spread function
         !> If yes then psf must be given with a dimension of (n1, n2)
         logical :: custom_psf = .false.
-        !> Type of random noise, can be normal, uniform, or exp
-        character(len=12) :: noise_type = 'normal'
+        !> Type of noise: migration, normal, uniform, exp, or wavenumber (see doc/README.md)
+        character(len=12) :: noise_type = 'migration'
         !> Convolve the psf with noise as well in addition to reflector image
         !> If = .false., then noise will be added after reflector-psf convolution
         logical :: yn_conv_noise = .false.
@@ -260,7 +264,7 @@ module geological_model_2d_curved
         !> For noise_type = 'migration' (noise_level = noise/image RMS ratio), see doc/README.md:
         !> random noise in zero-offset data, migrated with a constant velocity. Growth of the
         !> noise with depth (power; 0 = the same level at all depths)
-        real :: noise_migration_gain = 2.0
+        real :: noise_migration_gain = 0.0
         !> Set faults to be with (quasi) regular spacing and dips
         logical :: yn_regular_fault = .false.
         !> For regularly spaced faults, whether to group faults with distinct dips into a group in space
@@ -991,7 +995,8 @@ contains
         if (this%nthrust > 0) then
             th = thrust_system(this%nthrust, this%n1, real(this%n2), this%seed, this%thrust_dip, this%thrust_disp, &
                 this%thrust_z, this%thrust_tip_z, this%thrust_bend, this%thrust_widen, this%thrust_ps, &
-                this%thrust_trishear, this%thrust_roof, this%thrust_roof_z, this%thrust_back, this%thrust_sequence)
+                this%thrust_trishear, this%thrust_roof, this%thrust_roof_z, this%thrust_back, this%thrust_sequence, &
+                this%thrust_spacing)
             select case (this%thrust_vergence)
                 case ('right')
                     tv = 1.0
@@ -1332,9 +1337,10 @@ contains
         ! Add thrust faults and flower-like branched fault systems (flowers),
         ! which are older than the faults. With flowers or chains, the thrusts
         ! are carried as chains too, in place of the labels that
-        ! thrust_apply_2d marks
+        ! thrust_apply_2d marks; so are several thrusts, since a younger
+        ! thrust folds the older ones
         if (this%nthrust > 0) then
-            if (this%nflower > 0 .or. yn_chain) then
+            if (this%nflower > 0 .or. yn_chain .or. this%nthrust > 1) then
                 call thrust_apply_2d(th, ne1, fwidth, nf, w, t, m, f, fdip, fdisp, this%yn_facies, pc)
                 f = 0.0
                 fdip = 0.0
@@ -1347,11 +1353,11 @@ contains
             fw = flower_draw_2d(this%nflower, n1, ne1, ne2, this%n1, this%n2, this%seed, this%flower_dip, &
                 this%flower_z, this%flower_nbranch, this%flower_branch_dip, this%flower_delta_dip, this%flower_disp, &
                 this%flower_master_disp, this%flower_spacing, this%flower_decay_width, this%flower_type)
-            call flower_apply_2d(fw, nf + this%nthrust, 0.1*this%n1, w, t, m, pc, this%yn_facies)
-            ! The labels of the thrusts and the flowers, before rigid faults
-            if (.not. yn_chain) then
-                call chain_label_2d(pc, fwidth, f, fdip, fdisp)
-            end if
+            call flower_apply_2d(fw, nf + this%nthrust, w, t, m, pc, this%yn_facies)
+        end if
+        ! The labels of the thrusts and the flowers, before rigid faults
+        if ((this%nflower > 0 .or. this%nthrust > 1) .and. .not. yn_chain) then
+            call chain_label_2d(pc, fwidth, f, fdip, fdisp)
         end if
 
         if (nf >= 1) then

@@ -83,6 +83,9 @@ module geological_model_thrust
         real, allocatable, dimension(:, :) :: z0, th, ut, gu, sep
         real, allocatable, dimension(:, :, :) :: zt, arc, ga
         real, allocatable, dimension(:) :: sl, lf, l0, pse, gl0, dev, ddev
+        !> Arc lengths of the ramp foot and of the ramp top (the final tip of a
+        !> thrust without a roof)
+        real, allocatable, dimension(:) :: lb, lt
         logical, allocatable, dimension(:) :: straight
 
     end type thrust_fault
@@ -323,14 +326,16 @@ contains
     !> sequence, the forethrusts form from the hinterland toward the foreland,
     !> and each is placed back by the slip of the younger thrusts that carry it.
     !> Depths and positions are relative to the model top and center; nlat is
-    !> the model size along the transport direction.
+    !> the model size along the transport direction. With spacing other than
+    !> [0, 0], the ramps of consecutive forethrusts end up about spacing*nlat
+    !> apart.
     !
     function thrust_system(nt, n1, nlat, seed, dip, disp, zdec, ztip, bend, widen, ps, apex, &
-            roof, zroof, back, sequence) result(th)
+            roof, zroof, back, sequence, spacing) result(th)
 
         integer, intent(in) :: nt, n1, seed
         real, intent(in) :: nlat
-        real, dimension(1:2), intent(in) :: dip, disp, zdec, ztip, bend, widen, ps, apex, zroof
+        real, dimension(1:2), intent(in) :: dip, disp, zdec, ztip, bend, widen, ps, apex, zroof, spacing
         real, intent(in) :: roof, back
         character(len=*), intent(in) :: sequence
         type(thrust_fault), allocatable, dimension(:) :: th
@@ -339,7 +344,7 @@ contains
         real, dimension(1:2) :: rdisp, rbend
         real :: zd, zr, carry, za, zc, xc
         logical :: yn_centered
-        logical :: yn_roof
+        logical :: yn_roof, yn_spaced
         integer :: i, j, nfore, ib
         integer, allocatable, dimension(:) :: order
         type(thrust_fault), allocatable, dimension(:) :: tmp
@@ -411,9 +416,24 @@ contains
         ! Forethrusts from the hinterland toward the foreland. Each ramp is
         ! anchored a third of the way down its depth range within the model, at
         ! a position spread over the model; the ramps of a duplex are spaced by
-        ! a fraction of their horizontal lengths, so that the horses stack
+        ! a fraction of their horizontal lengths, so that the horses stack,
+        ! unless the spacing is given
         allocate (pos(1:nfore))
-        if (yn_roof .and. nfore > 1) then
+        yn_spaced = maxval(spacing) > 0 .and. nfore > 1
+        if (yn_spaced) then
+            j = 0
+            do i = 1, nt
+                if (th(i)%sense == 1) then
+                    j = j + 1
+                    if (j == 1) then
+                        pos(j) = 0.0
+                    else
+                        pos(j) = pos(j - 1) + (spacing(1) + (spacing(2) - spacing(1))*rs(i))*nlat
+                    end if
+                end if
+            end do
+            pos = pos - 0.5*(pos(1) + pos(nfore))
+        else if (yn_roof .and. nfore > 1) then
             j = 0
             do i = 1, nt
                 if (th(i)%sense == 1) then
@@ -467,13 +487,19 @@ contains
         end do
 
         ! Piggyback: older thrusts are carried toward the foreland by the
-        ! younger forethrusts, so they are placed back by their slips
+        ! younger forethrusts, so they are placed back by the horizontal parts
+        ! of their slips, or by the full slips when the spacing is given, since
+        ! the older thrusts then slide on the flat behind the younger ramps
         if (sequence /= 'backward' .and. sequence /= 'random') then
             do i = 1, nt
                 carry = 0.0
                 do j = i + 1, nt
                     if (th(j)%sense == 1) then
-                        carry = carry + th(j)%slip*cos(th(j)%dip)
+                        if (yn_spaced) then
+                            carry = carry + th(j)%slip
+                        else
+                            carry = carry + th(j)%slip*cos(th(j)%dip)
+                        end if
                     end if
                 end do
                 th(i)%xtop = th(i)%xtop - carry
@@ -615,6 +641,7 @@ contains
         allocate (t%gu(1:t%nu, 1:nsec), t%sep(1:t%nsep, 1:nsec))
         allocate (t%zt(1:t%ng, 1:t%nlev, 1:nsec), t%arc(1:t%ng, 1:t%nlev, 1:nsec), t%ga(1:t%na, 1:t%nlev, 1:nsec))
         allocate (t%sl(1:nsec), t%lf(1:nsec), t%l0(1:nsec), t%pse(1:nsec), t%gl0(1:nsec), t%straight(1:nsec))
+        allocate (t%lb(1:nsec), t%lt(1:nsec))
         if (.not. allocated(t%dev)) then
             allocate (t%dev(1:nsec), t%ddev(1:nsec))
             t%dev = 0.0
@@ -711,6 +738,18 @@ contains
         t%sl(is) = slip
         t%lf(is) = l0 + t%pse(is)*slip
         t%gl0(is) = lin(t%gu(:, is), 0.0, t%du, l0)
+
+        ! Ramp top: where the ramp reaches the roof, or the final tip
+        t%lb(is) = lfoot
+        t%lt(is) = t%lf(is)
+        if (t%roof) then
+            do i = 1, n
+                if (t%ut(i, is) >= lfoot .and. zramp(i) <= zroof(i)) then
+                    t%lt(is) = t%ut(i, is)
+                    exit
+                end if
+            end do
+        end if
 
         ! Whether the tip propagates along a straight part of the fault
         dmin = float_huge
@@ -1073,17 +1112,185 @@ contains
     end subroutine thrust_point
 
     !
+    !> Arc length of the foot u and perpendicular distance dperp of the point
+    !> (x, z), blended between the sections is and is + 1 by the weight w (w = 0
+    !> in 2D); whether the point is behind the initial tip (old); and whether
+    !> the label of the thrust is there (vis): before the final tip, where the
+    !> offset is visible
+    !
+    pure subroutine label_point(t, is, w, x, z, u, dperp, old, vis)
+
+        type(thrust_fault), intent(in) :: t
+        integer, intent(in) :: is
+        real, intent(in) :: w, x, z
+        real, intent(out) :: u, dperp
+        logical, intent(out) :: old, vis
+
+        real :: dip, u2, dperp2, l0, lf, sl, sepv
+
+        call thrust_point(t, is, x, z, u, dperp, dip)
+        l0 = t%l0(is)
+        lf = t%lf(is)
+        sl = t%sl(is)
+        if (w > 0) then
+            call thrust_point(t, is + 1, x, z, u2, dperp2, dip)
+            u = (1.0 - w)*u + w*u2
+            dperp = (1.0 - w)*dperp + w*dperp2
+            l0 = (1.0 - w)*l0 + w*t%l0(is + 1)
+            lf = (1.0 - w)*lf + w*t%lf(is + 1)
+            sl = (1.0 - w)*sl + w*t%sl(is + 1)
+            sepv = (1.0 - w)*lin(t%sep(:, is), 0.0, t%dsep, u) + w*lin(t%sep(:, is + 1), 0.0, t%dsep, u)
+        else
+            sepv = lin(t%sep(:, is), 0.0, t%dsep, u)
+        end if
+        old = u < l0
+        vis = u <= lf .and. sl >= 0.5 .and. sepv >= 0.5
+
+    end subroutine label_point
+
+    !
+    !> Sides of the points of a chain (or of a run of mesh points along a
+    !> section) relative to a younger thrust: 1 in its hanging wall, -1 in its
+    !> footwall, and 0 on it. A stretch of points on it takes the side of its
+    !> neighbors off it along the chain, as 2 (hanging wall) or -2 (footwall);
+    !> a stretch between the two sides splits in the middle, and a chain that
+    !> lies on the thrust as a whole stays 0
+    !
+    pure subroutine side_of_run(side)
+
+        integer, dimension(:), intent(inout) :: side
+
+        integer :: n, i, j, h, sb, sa
+
+        n = size(side)
+        i = 1
+        do while (i <= n)
+            if (side(i) /= 0) then
+                i = i + 1
+                cycle
+            end if
+            j = i
+            do while (j < n)
+                if (side(j + 1) /= 0) then
+                    exit
+                end if
+                j = j + 1
+            end do
+            ! The sides before and after the stretch side(i:j)
+            sb = 0
+            sa = 0
+            if (i > 1) then
+                sb = side(i - 1)
+            end if
+            if (j < n) then
+                sa = side(j + 1)
+            end if
+            if (sb == 0) then
+                sb = sa
+            end if
+            if (sa == 0) then
+                sa = sb
+            end if
+            h = (i + j)/2
+            side(i:h) = 2*sb
+            side(h + 1:j) = 2*sa
+            i = j + 1
+        end do
+
+    end subroutine side_of_run
+
+    !
+    !> Tolerance of thrust_forward for a point of the given side (see
+    !> side_of_run): a point on the thrust moves with the hanging wall (2) or
+    !> stays (-2), and any other point moves with the hanging wall where it is
+    !> at least tol into it
+    !
+    pure function side_tol(side, tol) result(tq)
+
+        integer, intent(in) :: side
+        real, intent(in) :: tol
+        real :: tq
+
+        select case (side)
+            case (2)
+                tq = -float_huge
+            case (-2)
+                tq = float_huge
+            case default
+                tq = tol
+        end select
+
+    end function side_tol
+
+    !
+    !> First run of true values of v at or after i: v(i:j); i > size(v) if
+    !> there is none
+    !
+    pure subroutine next_run(v, i, j)
+
+        logical, dimension(:), intent(in) :: v
+        integer, intent(inout) :: i
+        integer, intent(out) :: j
+
+        do while (i <= size(v))
+            if (v(i)) then
+                exit
+            end if
+            i = i + 1
+        end do
+        j = i
+        do while (j < size(v))
+            if (.not. v(j + 1)) then
+                exit
+            end if
+            j = j + 1
+        end do
+
+    end subroutine next_run
+
+    !
+    !> Fill the gaps shorter than g samples between the runs of true values of v
+    !
+    pure subroutine fill_gaps(v, g)
+
+        logical, dimension(:), intent(inout) :: v
+        integer, intent(in) :: g
+
+        logical, dimension(size(v)) :: w
+        integer :: i, j
+
+        w = .not. v
+        i = 1
+        do
+            call next_run(w, i, j)
+            if (i > size(v)) then
+                exit
+            end if
+            if (i > 1 .and. j < size(v) .and. j - i + 1 < g) then
+                v(i:j) = .true.
+            end if
+            i = j + 1
+        end do
+
+    end subroutine fill_gaps
+
+    !
     !> Visibility of a fault along its length, from the separation sep (in grid
     !> points) of the samples spaced by dsep: 1 where the separation is at least
-    !> 0.5 grid points, and 0 elsewhere. On flats, the separation is near zero
-    !> but noisy, for instance where an older fault runs along the decollement,
-    !> so gaps shorter than gmin samples are filled, and visible runs shorter
-    !> than lmin samples are removed.
+    !> 0.5 grid points, and 0 elsewhere. On the flats, the separation is near
+    !> zero but noisy, for instance where an older fault runs along the
+    !> decollement or where the flats follow folded horizons. So gaps shorter
+    !> than gmin samples are filled; visible runs shorter than lmin samples are
+    !> removed, and so are the runs away from the ramp (the samples i0 to i1)
+    !> whose separation stays below 2 grid points; the remaining runs are joined
+    !> across gaps shorter than gmax samples; and only the runs that reach the
+    !> ramp are kept. A thrust is then visible along one stretch around its
+    !> ramp, without breaks where its separation happens to vanish.
     !
-    pure subroutine clean_visibility(sep, gmin, lmin)
+    pure subroutine clean_visibility(sep, gmin, lmin, gmax, i0, i1)
 
         real, dimension(:), intent(inout) :: sep
-        integer, intent(in) :: gmin, lmin
+        integer, intent(in) :: gmin, lmin, gmax, i0, i1
 
         logical, dimension(size(sep)) :: v
         integer :: n, i, j
@@ -1091,41 +1298,30 @@ contains
         n = size(sep)
         v = sep >= 0.5
 
-        ! Fill short gaps between visible runs
+        ! Fill short gaps, and remove the short runs and the weak runs away
+        ! from the ramp
+        call fill_gaps(v, gmin)
         i = 1
-        do while (i <= n)
-            if (v(i)) then
-                i = i + 1
-                cycle
+        do
+            call next_run(v, i, j)
+            if (i > n) then
+                exit
             end if
-            j = i
-            do while (j < n)
-                if (v(j + 1)) then
-                    exit
-                end if
-                j = j + 1
-            end do
-            if (i > 1 .and. j < n .and. j - i + 1 < gmin) then
-                v(i:j) = .true.
+            if (j - i + 1 < lmin .or. (maxval(sep(i:j)) < 2.0 .and. (j < i0 .or. i > i1))) then
+                v(i:j) = .false.
             end if
             i = j + 1
         end do
 
-        ! Remove short visible runs
+        ! Join the remaining runs, and keep those that reach the ramp
+        call fill_gaps(v, gmax)
         i = 1
-        do while (i <= n)
-            if (.not. v(i)) then
-                i = i + 1
-                cycle
+        do
+            call next_run(v, i, j)
+            if (i > n) then
+                exit
             end if
-            j = i
-            do while (j < n)
-                if (.not. v(j + 1)) then
-                    exit
-                end if
-                j = j + 1
-            end do
-            if (j - i + 1 < lmin) then
+            if (j < i0 .or. i > i1) then
                 v(i:j) = .false.
             end if
             i = j + 1
@@ -1517,11 +1713,12 @@ contains
         real, allocatable, dimension(:, :) :: ww, tt, mm, ff, ffdip, ffdisp, phi, pp
         real, allocatable, dimension(:) :: xh, hdec, hroof, cdec, croof, xa, za, xb, zb, sep
         real, allocatable, dimension(:) :: px, pz, pd, qx, qz, qd
-        integer, allocatable, dimension(:) :: pid, pch, qid, qch
+        integer, allocatable, dimension(:) :: pid, pch, qid, qch, side
+        logical, allocatable, dimension(:) :: keep
         real :: c2, dir, tau_dec, tau_roof, xi, z, xs, zs, u, dperp, dip, dtdz, x
         real :: xsa, zsa, xsb, zsb, xq, zq, idv, dband
-        integer :: n1, n2, k, i, j, nh, nn, u1, u2, np, nq, nchain
-        logical :: yn_dec_flat, vis, prev
+        integer :: n1, n2, k, i, j, nh, nn, u1, u2, np, nq, nchain, ich
+        logical :: yn_dec_flat, vis, prev, old
         ! Chains: a point within the distance tol of a younger thrust stays on
         ! it, and the points along a thrust are dp apart (grid points)
         real, parameter :: tol = 0.35, dp = 0.5
@@ -1540,9 +1737,10 @@ contains
         phi = zeros(n1, n2) + dband
 
         ! Horizons followed by the flats, identified by the RGT of the pre-thrust
-        ! model at the center column; a decollement below the padded model is
-        ! horizontal
-        yn_dec_flat = th(1)%zdec + ne1 >= n1 - 2.0
+        ! model at the center column. A decollement below the model and its
+        ! label band is horizontal: it is not seen, and the relief of a deep
+        ! horizon would only warp the hanging wall that slides over it
+        yn_dec_flat = th(1)%zdec + ne1 >= n1 - ne1 - 1.0 + dband
         tau_dec = column_value(t(:, nint(c2) + 1), th(1)%zdec + ne1)
         tau_roof = column_value(t(:, nint(c2) + 1), th(1)%ztop + ne1)
 
@@ -1587,7 +1785,19 @@ contains
             end do
             !$omp end parallel do
             th(k)%sep(1:nn, 1) = sep
-            call clean_visibility(th(k)%sep(1:nn, 1), 6, 10)
+            ! A horizontal decollement below the model is not seen and has no
+            ! label: behind the ramp foot, the fault can be visible only where
+            ! its bend rises to within half the fault width of the model
+            if (yn_dec_flat) then
+                do i = 1, min(floor(th(k)%lb(1)/th(k)%dsep), nn)
+                    call path_point(th(k), 1, (i - 1)*th(k)%dsep, xq, zq)
+                    if (zq > n1 - ne1 - 1.0 + 0.5*fwidth) then
+                        th(k)%sep(i, 1) = 0.0
+                    end if
+                end do
+            end if
+            call clean_visibility(th(k)%sep(1:nn, 1), 6, 10, 25, floor(th(k)%lb(1)/th(k)%dsep) + 1, &
+                ceiling((th(k)%lt(1) + th(k)%sl(1))/th(k)%dsep) + 1)
             deallocate (sep)
 
             ! Gather from the source points. The faults travel as fields over a band
@@ -1654,16 +1864,68 @@ contains
 
             if (present(pc)) then
 
-                ! Move the points of the older thrusts forward with the rocks
+                ! Move the points of the older thrusts forward with the rocks. A
+                ! point within half the fault width of this thrust, behind its
+                ! initial tip, lies on both of its sides, and goes with its
+                ! neighbors along its chain, so that a chain that runs along this
+                ! thrust (on a shared roof or decollement) stays in one piece.
+                ! A point on this thrust where this thrust is labeled, before
+                ! the move or after it, is taken over by this thrust, so that
+                ! the two thrusts do not mix their labels; the chains split there
                 if (th(k)%sl(1) > 0) then
-                    !$omp parallel do private(i, xi, xq, zq)
+                    allocate (keep(1:np), side(1:np))
+                    !$omp parallel do private(i, xi, u, dperp, old, vis)
                     do i = 1, np
                         xi = dir*(px(i) - c2)
-                        call thrust_forward(th(k), 1, xi, pz(i), tol, xq, zq)
-                        px(i) = c2 + dir*xq
-                        pz(i) = zq
+                        call label_point(th(k), 1, 0.0, xi, pz(i), u, dperp, old, vis)
+                        side(i) = nint(sign(1.0, dperp))
+                        keep(i) = .true.
+                        if (abs(dperp) < 0.5*fwidth .and. old) then
+                            side(i) = 0
+                            keep(i) = .not. vis
+                        end if
                     end do
                     !$omp end parallel do
+                    i = 1
+                    do while (i <= np)
+                        j = i
+                        do while (j < np)
+                            if (pch(j + 1) /= pch(i)) then
+                                exit
+                            end if
+                            j = j + 1
+                        end do
+                        call side_of_run(side(i:j))
+                        i = j + 1
+                    end do
+                    !$omp parallel do private(i, xi, xq, zq, u, dperp, old, vis)
+                    do i = 1, np
+                        xi = dir*(px(i) - c2)
+                        call thrust_forward(th(k), 1, xi, pz(i), side_tol(side(i), tol), xq, zq)
+                        px(i) = c2 + dir*xq
+                        pz(i) = zq
+                        call label_point(th(k), 1, 0.0, xq, zq, u, dperp, old, vis)
+                        keep(i) = keep(i) .and. (abs(dperp) >= 0.5*fwidth .or. .not. vis)
+                    end do
+                    !$omp end parallel do
+                    j = 0
+                    do i = 1, np
+                        if (i == 1) then
+                            j = 1
+                        else if (pch(i) /= ich .or. .not. keep(i - 1)) then
+                            j = j + 1
+                        end if
+                        ich = pch(i)
+                        pch(i) = j
+                    end do
+                    nchain = j
+                    px = pack(px, keep)
+                    pz = pack(pz, keep)
+                    pd = pack(pd, keep)
+                    pid = pack(pid, keep)
+                    pch = pack(pch, keep)
+                    np = size(px)
+                    deallocate (keep, side)
                 end if
 
                 ! The points of this thrust from the start of its path to its
@@ -1744,7 +2006,10 @@ contains
         real :: u, dperp, dip, u2, dperp2, dip2, sepv, dtdz, emin, emax, xmax_, x2, x3, slip, taper
         real :: xsa, zsa, xsb, zsb, sl, dl, beta, tdip, idv, dband, xq, zq, g, gm0, gm1
         integer :: n1, n2, n3, k, i, j, l, is, nh, nn, isec, i0, m1, m2, np, nm, nu
-        logical :: yn_dec_flat
+        logical :: yn_dec_flat, old, vis
+        logical, allocatable, dimension(:) :: keep
+        integer, allocatable, dimension(:) :: side
+        integer :: i1
         ! Meshes: a point within the distance tol of a younger thrust stays on
         ! it, and the points along a thrust are dp apart (grid points)
         real, parameter :: tol = 0.35, dp = 1.0
@@ -1768,7 +2033,8 @@ contains
         dband = 0.5*fwidth + 2.0
         phi = zeros(n1, n2, n3) + dband
 
-        yn_dec_flat = th(1)%zdec + ne1 >= n1 - 2.0
+        ! Horizons followed by the flats, as in thrust_apply_2d
+        yn_dec_flat = th(1)%zdec + ne1 >= n1 - ne1 - 1.0 + dband
         tau_dec = column_value(t(:, nint(c2) + 1, nint(c3) + 1), th(1)%zdec + ne1)
         tau_roof = column_value(t(:, nint(c2) + 1, nint(c3) + 1), th(1)%ztop + ne1)
 
@@ -1854,7 +2120,7 @@ contains
 
             ! Visible separation along the fault in each section
             dtdz = mean(abs(t(2:n1, :, :) - t(1:n1 - 1, :, :))) + float_tiny
-            !$omp parallel do private(is, eta, xa, za, xb, zb, nn, i, xsa, zsa, xsb, zsb)
+            !$omp parallel do private(is, eta, xa, za, xb, zb, nn, i, xsa, zsa, xsb, zsb, xq, zq)
             do is = 1, isec
                 eta = th(k)%eta0 + (is - 1)*th(k)%deta
                 if (th(k)%sl(is) <= 0) then
@@ -1870,7 +2136,16 @@ contains
                         - (sample_3d(t, zsb, c2 + xsb*cp - eta*sp, c3 + xsb*sp + eta*cp) &
                         - sample_3d(t, zb(i), c2 + xb(i)*cp - eta*sp, c3 + xb(i)*sp + eta*cp)))/dtdz
                 end do
-                call clean_visibility(th(k)%sep(1:nn, is), 6, 10)
+                if (yn_dec_flat) then
+                    do i = 1, min(floor(th(k)%lb(is)/th(k)%dsep), nn)
+                        call path_point(th(k), is, (i - 1)*th(k)%dsep, xq, zq)
+                        if (zq > n1 - ne1 - 1.0 + 0.5*fwidth) then
+                            th(k)%sep(i, is) = 0.0
+                        end if
+                    end do
+                end if
+                call clean_visibility(th(k)%sep(1:nn, is), 6, 10, 25, floor(th(k)%lb(is)/th(k)%dsep) + 1, &
+                    ceiling((th(k)%lt(is) + th(k)%sl(is))/th(k)%dsep) + 1)
             end do
             !$omp end parallel do
 
@@ -1960,8 +2235,12 @@ contains
             if (present(pm)) then
 
                 ! Move the mesh points of the older thrusts forward with the
-                ! rocks, with the blend of the two nearest sections
-                !$omp parallel do private(i, xi, eta, e, is, ws, xs, zs, xs2, zs2)
+                ! rocks, with the blend of the two nearest sections. A point on
+                ! this thrust goes with its neighbors along its run of valid
+                ! points in its section, and is taken over by this thrust where
+                ! this thrust is labeled, as in 2D
+                allocate (keep(1:np), side(1:np))
+                !$omp parallel do private(i, xi, eta, e, is, ws, u, dperp, old, vis)
                 do i = 1, np
                     if (.not. pv(i)) then
                         cycle
@@ -1971,14 +2250,57 @@ contains
                     e = (eta - th(k)%eta0)/th(k)%deta
                     is = min(max(int(e) + 1, 1), th(k)%nsec - 1)
                     ws = min(max(e - (is - 1), 0.0), 1.0)
-                    call thrust_forward(th(k), is, xi, pz(i), tol, xs, zs)
-                    call thrust_forward(th(k), is + 1, xi, pz(i), tol, xs2, zs2)
+                    call label_point(th(k), is, ws, xi, pz(i), u, dperp, old, vis)
+                    side(i) = nint(sign(1.0, dperp))
+                    keep(i) = .true.
+                    if (abs(dperp) < 0.5*fwidth .and. old) then
+                        side(i) = 0
+                        keep(i) = .not. vis
+                    end if
+                end do
+                !$omp end parallel do
+                do l = 1, nm
+                    do is = 1, mns(l)
+                        i = moff(l) + (is - 1)*mnu(l) + 1
+                        i1 = i + mnu(l) - 1
+                        do while (i <= i1)
+                            if (.not. pv(i)) then
+                                i = i + 1
+                                cycle
+                            end if
+                            j = i
+                            do while (j < i1)
+                                if (.not. pv(j + 1)) then
+                                    exit
+                                end if
+                                j = j + 1
+                            end do
+                            call side_of_run(side(i:j))
+                            i = j + 1
+                        end do
+                    end do
+                end do
+                !$omp parallel do private(i, xi, eta, e, is, ws, xs, zs, xs2, zs2, u, dperp, old, vis)
+                do i = 1, np
+                    if (.not. pv(i)) then
+                        cycle
+                    end if
+                    xi = (px2(i) - c2)*cp + (px3(i) - c3)*sp
+                    eta = -(px2(i) - c2)*sp + (px3(i) - c3)*cp
+                    e = (eta - th(k)%eta0)/th(k)%deta
+                    is = min(max(int(e) + 1, 1), th(k)%nsec - 1)
+                    ws = min(max(e - (is - 1), 0.0), 1.0)
+                    call thrust_forward(th(k), is, xi, pz(i), side_tol(side(i), tol), xs, zs)
+                    call thrust_forward(th(k), is + 1, xi, pz(i), side_tol(side(i), tol), xs2, zs2)
                     xs = (1.0 - ws)*xs + ws*xs2
                     pz(i) = (1.0 - ws)*zs + ws*zs2
                     px2(i) = c2 + xs*cp - eta*sp
                     px3(i) = c3 + xs*sp + eta*cp
+                    call label_point(th(k), is, ws, xs, pz(i), u, dperp, old, vis)
+                    pv(i) = keep(i) .and. (abs(dperp) >= 0.5*fwidth .or. .not. vis)
                 end do
                 !$omp end parallel do
+                deallocate (keep, side)
 
                 ! The mesh of this thrust: in each section, points along the
                 ! fault at the common positions g = gm0 + (i - 1)*dp of the shear

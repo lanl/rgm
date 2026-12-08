@@ -74,15 +74,15 @@ models = [
               yn_salt=True, nsalt=3, salt_radius=[45.0, 90.0], salt_top_z=[0.3, 0.6],
               unconf=1, unconf_nl=0, unconf_z=[0.07, 0.1], unconf_height=[5.0, 30.0],
               noise_type='wavenumber', noise_level=0.3)),
-    # Migration noise with the same level at all depths
-    ('gain0', 'Migration, gain = 0',
+    # Migration noise with the same level at all depths (the default)
+    ('gain0', 'Migration, gain = 0 (default)',
      rgm.rgm2(n1=401, n2=801, nl=100, nf=5, seed=5104, dip=[55.0, 125.0], disp=[5.0, 16.0],
               lwv=0.4, lwh=0.2, refl_shape='gaussian', refl_shape_top='random', ng=3,
               refl_height=[0.0, 70.0], refl_height_top=[0.0, 15.0], f0_bottom=70.0,
               yn_salt=True, nsalt=3, salt_radius=[45.0, 90.0], salt_top_z=[0.3, 0.6],
               unconf=1, unconf_nl=0, unconf_z=[0.07, 0.1], unconf_height=[5.0, 30.0],
               noise_type='migration', noise_level=0.3, noise_migration_gain=0.0)),
-    # Migration noise that grows with depth: slowly, by default, and fast
+    # Migration noise that grows with depth, from slowly to fast
     ('gain1', 'Migration, gain = 1',
      rgm.rgm2(n1=401, n2=801, nl=100, nf=5, seed=5104, dip=[55.0, 125.0], disp=[5.0, 16.0],
               lwv=0.4, lwh=0.2, refl_shape='gaussian', refl_shape_top='random', ng=3,
@@ -90,13 +90,13 @@ models = [
               yn_salt=True, nsalt=3, salt_radius=[45.0, 90.0], salt_top_z=[0.3, 0.6],
               unconf=1, unconf_nl=0, unconf_z=[0.07, 0.1], unconf_height=[5.0, 30.0],
               noise_type='migration', noise_level=0.3, noise_migration_gain=1.0)),
-    ('gain2', 'Migration, gain = 2 (default)',
+    ('gain2', 'Migration, gain = 2',
      rgm.rgm2(n1=401, n2=801, nl=100, nf=5, seed=5104, dip=[55.0, 125.0], disp=[5.0, 16.0],
               lwv=0.4, lwh=0.2, refl_shape='gaussian', refl_shape_top='random', ng=3,
               refl_height=[0.0, 70.0], refl_height_top=[0.0, 15.0], f0_bottom=70.0,
               yn_salt=True, nsalt=3, salt_radius=[45.0, 90.0], salt_top_z=[0.3, 0.6],
               unconf=1, unconf_nl=0, unconf_z=[0.07, 0.1], unconf_height=[5.0, 30.0],
-              noise_type='migration', noise_level=0.3)),
+              noise_type='migration', noise_level=0.3, noise_migration_gain=2.0)),
     ('gain4', 'Migration, gain = 4',
      rgm.rgm2(n1=401, n2=801, nl=100, nf=5, seed=5104, dip=[55.0, 125.0], disp=[5.0, 16.0],
               lwv=0.4, lwh=0.2, refl_shape='gaussian', refl_shape_top='random', ng=3,
@@ -104,22 +104,22 @@ models = [
               yn_salt=True, nsalt=3, salt_radius=[45.0, 90.0], salt_top_z=[0.3, 0.6],
               unconf=1, unconf_nl=0, unconf_z=[0.07, 0.1], unconf_height=[5.0, 30.0],
               noise_type='migration', noise_level=0.3, noise_migration_gain=4.0)),
-    # Stronger migration noise
+    # Stronger migration noise, with gain = 2
     ('level', 'Migration, level = 0.6',
      rgm.rgm2(n1=401, n2=801, nl=100, nf=5, seed=5104, dip=[55.0, 125.0], disp=[5.0, 16.0],
               lwv=0.4, lwh=0.2, refl_shape='gaussian', refl_shape_top='random', ng=3,
               refl_height=[0.0, 70.0], refl_height_top=[0.0, 15.0], f0_bottom=70.0,
               yn_salt=True, nsalt=3, salt_radius=[45.0, 90.0], salt_top_z=[0.3, 0.6],
               unconf=1, unconf_nl=0, unconf_z=[0.07, 0.1], unconf_height=[5.0, 30.0],
-              noise_type='migration', noise_level=0.6)),
-    # Migration noise with uneven illumination and trace jitter
+              noise_type='migration', noise_level=0.6, noise_migration_gain=2.0)),
+    # Migration noise with gain = 2, uneven illumination, and trace jitter
     ('effects', 'Migration, illumination, and jitter',
      rgm.rgm2(n1=401, n2=801, nl=100, nf=5, seed=5104, dip=[55.0, 125.0], disp=[5.0, 16.0],
               lwv=0.4, lwh=0.2, refl_shape='gaussian', refl_shape_top='random', ng=3,
               refl_height=[0.0, 70.0], refl_height_top=[0.0, 15.0], f0_bottom=70.0,
               yn_salt=True, nsalt=3, salt_radius=[45.0, 90.0], salt_top_z=[0.3, 0.6],
               unconf=1, unconf_nl=0, unconf_z=[0.07, 0.1], unconf_height=[5.0, 30.0],
-              noise_type='migration', noise_level=0.3,
+              noise_type='migration', noise_level=0.3, noise_migration_gain=2.0,
               illum_level=0.35, jitter_shift=[0.8, 0.25], jitter_gain=0.05)),
 ]
 

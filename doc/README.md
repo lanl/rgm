@@ -101,7 +101,7 @@ Thrust faults (`nthrust`) are reverse faults, so their `fault_disp` is negative.
 
 In 3D, `fault_strike` lies between 0 and 180 degrees. With `delta_strike`, the local strike of a fault can leave this range; the label then gives the opposite direction along the same line, and `fault_dip` and `fault_rake` hold 180 degrees minus the dip and the rake, so that the three labels together still describe the fault.
 
-In a model with flower-like branched fault systems, or with faults that use `yn_vary_disp` or `yn_disp_decay`, the fault labels are carried as geometry: points on each fault, the thrust faults included, move with the rocks through all the younger faults, and the labels are marked once at the end, so they keep their width. `fault_dip` and `fault_strike` are then those of each fault as it is at the end.
+In a model with more than one thrust fault, with flower-like branched fault systems, or with faults that use `yn_vary_disp` or `yn_disp_decay`, the fault labels are carried as geometry: points on each fault, the thrust faults included, move with the rocks through all the younger faults, and the labels are marked once at the end, so they keep their width. `fault_dip` and `fault_strike` are then those of each fault as it is at the end.
 
 Unless `yn_regular_fault` is `.true.`, faults 2, 4, 6, ... take the opposite sign of their drawn displacement. A positive range therefore gives both fault types: `disp = [5.0, 10.0]` makes faults 1, 3, 5, ... normal and faults 2, 4, 6, ... reverse. A single fault (`nf = 1`) keeps the sign of the range. With `yn_regular_fault = .true.`, the faults do not alternate, and each fault set takes the sign of its value; for example, `disp = [5.0, -5.0]` gives one set of normal faults and one set of reverse faults.
 
@@ -109,7 +109,7 @@ A range that includes zero, such as `disp = [-10.0, 10.0]`, adds no fault type b
 
 ## Thrust faults
 
-Thrust faults are older than the other faults. In a model with unconformities, only the unit below the deepest unconformity has thrusts. All thrusts of a model share a lower flat (decollement) and, optionally, an upper flat (roof); the flats follow horizons, except that a decollement deep below the model is horizontal. The fault labels mark a thrust where its stratigraphic offset is at least 0.5 grid points, and `fault_disp` stores the slip as a negative value, as for a reverse fault; in 3D, `fault_rake` is 90 degrees. The RGT decreases across a thrust, where older layers lie above younger layers. With `nthrust = 0`, no thrust is inserted. Typical settings:
+Thrust faults are older than the other faults. In a model with unconformities, only the unit below the deepest unconformity has thrusts. All thrusts of a model share a lower flat (decollement) and, optionally, an upper flat (roof); the flats follow horizons, except that a decollement below the model is horizontal and has no label. The fault labels mark a thrust where its stratigraphic offset is at least 0.5 grid points, along the stretches that connect to its ramp. Where two thrusts share a flat, the younger thrust takes the label wherever its own offset is visible. `fault_disp` stores the slip as a negative value, as for a reverse fault; in 3D, `fault_rake` is 90 degrees. The RGT decreases across a thrust, where older layers lie above younger layers. With `nthrust = 0`, no thrust is inserted. Typical settings:
 
 | Structure | Parameters |
 | --- | --- |
@@ -117,6 +117,7 @@ Thrust faults are older than the other faults. In a model with unconformities, o
 | Fault-bend fold | `nthrust = 1`, `thrust_roof = 1.0` |
 | Imbricate fan | `nthrust = 3` |
 | Duplex | `nthrust = 4`, `thrust_roof = 1.0`, `thrust_roof_z = [0.5, 0.55]`, `thrust_z = [0.85, 0.9]` |
+| Spread duplex | `nthrust = 4`, `thrust_roof = 1.0`, `thrust_spacing = [0.12, 0.16]` |
 | Pop-up | `nthrust = 2`, `thrust_back = 1.0` |
 
 | Parameter | Type | Default | Description |
@@ -124,7 +125,7 @@ Thrust faults are older than the other faults. In a model with unconformities, o
 | `nthrust` | integer | `0` | Number of thrust faults. |
 | `thrust_dip` | real(2) | `[20.0, 35.0]` | Range of the ramp dip (degrees). |
 | `thrust_disp` | real(2) | `[0.0, 0.0]` | Range of the slip. `[0, 0]`: `[0.05, 0.15]` of the model size along the transport direction. |
-| `thrust_z` | real(2) | `[0.85, 1.1]` | Range of the decollement depth; above `1`, the decollement is below the model. |
+| `thrust_z` | real(2) | `[0.85, 1.1]` | Range of the decollement depth; above `1`, the decollement is below the model and horizontal. |
 | `thrust_tip_z` | real(2) | `[-0.2, 0.5]` | Range of the final tip depth of a thrust without a roof; below `0`, the tip is above the model. |
 | `thrust_bend` | real(2) | `[0.0, 0.0]` | Range of the length of the rounded fault bends. `[0, 0]`: `[0.15, 0.3]*n1`. |
 | `thrust_widen` | real(2) | `[0.2, 0.4]` | Range of the growth of the fold-hinge width with the distance from the fault. |
@@ -132,6 +133,7 @@ Thrust faults are older than the other faults. In a model with unconformities, o
 | `thrust_trishear` | real(2) | `[40.0, 100.0]` | Range of the apical angle of the trishear zone (degrees). |
 | `thrust_roof` | real | `0.0` | Probability of a roof shared by the thrusts, which gives fault-bend folds and duplexes. |
 | `thrust_roof_z` | real(2) | `[0.3, 0.6]` | Range of the roof depth. |
+| `thrust_spacing` | real(2) | `[0.0, 0.0]` | Range of the distance between the ramps of consecutive forethrusts, relative to the model size along the transport direction. `[0, 0]`: automatic; the ramps of a duplex are then close, so that the horses stack. |
 | `thrust_back` | real | `0.0` | Probability that a thrust after the first one is a backthrust, which gives a pop-up. |
 | `thrust_sequence` | character | `'forward'` | Order of thrusting: `forward` (piggyback), `backward`, or `random`. |
 | `thrust_vergence` (2D) | character | `'random'` | Transport direction: `right` (toward +x2), `left`, or `random`. |
@@ -166,7 +168,7 @@ A flower-like branched fault system is a set of faults that branch upward from o
 | `flower_delta_strike` (3D) | real(2) | `[0.0, 15.0]` | Range of the maximum strike deviation along the master fault (degrees). |
 | `flower_radius` (3D) | real(2) | `[0.6, 1.5]` | Range of the half length along strike over which the displacement of a branch falls to zero, relative to `0.5*(n2 + n3)`, so a branch can die out along strike. |
 
-The displacement of a branch fades to zero toward its start, so a branch ends on the fault that it starts on. `fault_disp` stores the local displacement.
+A branch moves only the block between itself and the fault that it starts on, with its full displacement down to its start, so its offset reaches that fault. Where such a block would reduce the offset of the fault that bounds it, that fault takes on the displacement of the branch as well; the master fault can therefore have a larger displacement than `flower_master_disp` gives. In 3D, the rocks move in the vertical sections across the strike, and the displacement of a branch can fall to zero along strike (`flower_radius`). `fault_disp` stores the local displacement.
 
 ## Unconformity
 
@@ -250,11 +252,11 @@ The image is the reflectivity convolved with a point spread function (PSF). By d
 | `psf_sigma` | 2D: real(2)<br>3D: real(3) | 2D: `[5.0, 2.5]`<br>3D: `[5.0, 2.5, 2.5]` | Widths of the Gaussian tapers of the PSF along x1 and the lateral axes. |
 | `custom_psf` | logical | `.false.` | Use the custom PSF in `psf`, of the model size. |
 | `yn_dip_independent` | logical | `.false.` | Dip-independent imaging: reflectors keep their amplitude up to dips of about 60 degrees. |
-| `noise_type` | character | `'normal'` | Noise: `normal`, `uniform`, or `exp` (smoothed random noise), `wavenumber` (random filtering of the image spectrum), or `migration` (random noise after a fast Stolt migration; see below). |
+| `noise_type` | character | `'migration'` | Noise: `normal`, `uniform`, or `exp` (smoothed random noise), `wavenumber` (random filtering of the image spectrum), or `migration` (random noise after a fast Stolt migration; see below). |
 | `noise_level` | real | `0.05` | Noise level: the peak ratio to the image for `normal`, `uniform`, and `exp`; the RMS ratio for `migration`; for `wavenumber`, the threshold of the random spectral mask, where larger values remove more of the spectrum. With `yn_conv_noise`, the ratio is to the reflectivity. |
 | `noise_smooth` | 2D: real(2)<br>3D: real(3) | `[1.0, 1.0]`<br>3D: `[1.0, 1.0, 1.0]` | Smoothing lengths of the noise (for `wavenumber`, of the spectral mask), except `migration`. |
 | `yn_conv_noise` | logical | `.false.` | Add the noise before the PSF convolution, except `migration`. |
-| `noise_migration_gain` | real | `2.0` | Growth of the `migration` noise with depth: the noise level at depth `z` is proportional to `0.15 + (z/Z)^noise_migration_gain`, where `Z` is the depth of the image bottom. `0`: the same noise level at all depths; larger values keep the shallow part clean and make the deep part noisy. |
+| `noise_migration_gain` | real | `0.0` | Growth of the `migration` noise with depth: the noise level at depth `z` is proportional to `0.15 + (z/Z)^noise_migration_gain`, where `Z` is the depth of the image bottom. `0`: the same noise level at all depths; larger values keep the shallow part clean and make the deep part noisy. |
 | `illum_level` | real | `0.0` | Standard deviation of the logarithm of a smooth illumination gain. `0`: off. |
 | `illum_smooth` | real | `30.0` | Correlation length of the illumination gain. |
 | `jitter_shift` | real(2) | `[0.0, 0.0]` | Maximum smooth static shift and standard deviation of the random static shift of the traces. |
@@ -267,6 +269,7 @@ For example, the following settings give images that resemble migrated field dat
     m%yn_dip_independent = .true.
     m%noise_type = 'migration'
     m%noise_level = 0.5
+    m%noise_migration_gain = 2.0
     m%f0_bottom = 100.0
     m%illum_level = 0.35
     m%jitter_shift = [0.8, 0.25]
